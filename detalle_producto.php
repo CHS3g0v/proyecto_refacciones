@@ -1,4 +1,12 @@
-<?php include 'includes/header.php'; ?>
+<?php 
+include 'includes/header.php';
+include 'config/conexion.php';
+$id_producto = $_GET['id'];
+
+$consulta = "SELECT * FROM productos WHERE id_producto = $id_producto";
+$resultado = $conexion->query($consulta);
+$producto = $resultado->fetch_assoc();
+?>
 
 <div class="contenedor-principal fondo-blanco">
     
@@ -12,24 +20,20 @@
         
 
         <div class="detalle-imagen-caja">
-            <img src="assets/img/cangrejo-hirose.jpg" alt="Cangrejo para Recta Industrial" class="img-detalle">
+            <img src="assets/img/<?php echo $producto['imagen']; ?>" alt="<?php echo $producto['nombre']; ?>" style="width: 400px; height: auto; object-fit: contain;">
         </div>
 
-
+        
         <div class="detalle-info-caja">
-            <span class="etiqueta-marca">Hirose Hooks</span>
-            <h2 class="titulo-detalle">Cangrejo para Recta Industrial</h2>
-            <p class="sku-detalle">Número de Repuesto (Ref): <strong>329 H</strong></p>
+            <p class="categoria">Categoría: <?php echo $producto['categoria']; ?></p>
+            <h2><?php echo $producto['nombre']; ?></h2>
+            <p class="sku">Ref: <?php echo $producto['sku']; ?></p>
             
-            <h3 class="precio-detalle">$20.00 MXN</h3>
+            <h3 class="precio">$<?php echo number_format($producto['precio'], 2); ?> MXN</h3>
             
             <div class="descripcion-producto">
-                <p>Cangrejo original de alta velocidad y precisión. Ideal para máquinas rectas industriales estándar que trabajan en jornadas largas. Evita el salto de puntada y el desgaste prematuro del hilo.</p>
-                <ul>
-                    <li><strong>Material:</strong> Acero endurecido de alta calidad</li>
-                    <li><strong>Tipo de máquina:</strong> Recta Industrial (Brother, Juki, Siruba)</li>
-                    <li><strong>Garantía:</strong> 6 meses contra defectos de fábrica</li>
-                </ul>
+                <p class="descripcion"><?php echo $producto['descripcion']; ?></p>
+                
             </div>
 
             <form action="carrito.php" method="GET" class="caja-comprar">

@@ -49,10 +49,10 @@
             <div style="display: flex; flex-direction: column; gap: 8px;">
                 <label style="font-weight: bold; font-size: 14px; color: #333;">Categoría</label>
                 <select name="categoria" style="padding: 10px; border: 1px solid #ccc; border-radius: 5px; outline: none;">
-                    <option value="rectas">Máquinas Rectas</option>
-                    <option value="overlock">Overlock</option>
-                    <option value="bordadoras">Bordadoras</option>
-                    <option value="accesorios">Accesorios y Aceites</option>
+                    <option value="Refacciones máquinas de coser industriales">Refacciones máquinas de coser industriales</option>
+                    <option value="Aceites y lubricantes">Aceites y lubricantes</option>
+                    <option value="Cintas Adhesivas">Cintas Adhesivas</option>
+                    <option value="Lámparas LED y punteros láser">Lámparas LED y punteros láser</option>
                 </select>
             </div>
 

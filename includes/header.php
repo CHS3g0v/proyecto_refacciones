@@ -4,16 +4,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SewingTech - Refacciones</title>
-    <!-- Iconos de FontAwesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <!-- Tu hoja de estilos -->
     <link rel="stylesheet" href="assets/css/estilos.css">
 </head>
 <body>
 
 <header class="cabecera-principal">
     
-    <!-- Parte superior: Logo (Izquierda) y Botones (Derecha) -->
+
     <div class="cabecera-superior">
         <h1 class="logo">Refacciones TextilNet</h1>
         
@@ -30,21 +28,19 @@
         </div>
     </div>
 
-    <!-- Parte inferior: Pestañas centradas -->
     <div class="nav-tabs-container">
         <div class="nav-tabs">
-            <a href="index.php" class="tab active">Catálogo de Repuestos</a>
+            <a href="index.php" class="tab active">Inicio</a>
             
-            <!-- Pestaña con Menú Desplegable -->
             <div class="dropdown-wrapper">
                 <button class="tab btn-dropdown">
                     Categorías <i class="fa-solid fa-caret-down"></i>
                 </button>
                 <div class="dropdown-menu">
-                    <a href="#">Refacciones máquinas de coser industriales</a>
-                    <a href="#">Aceites y lubricantes</a>
-                    <a href="#">Cintas Adhesivas</a>
-                    <a href="#">Lámparas LED y punteros láser</a>
+                    <a href="catalogo.php?cat=Refacciones máquinas de coser industriales">Refacciones máquinas de coser industriales</a>
+                    <a href="catalogo.php?cat=Aceites y lubricantes">Aceites y lubricantes</a>
+                    <a href="catalogo.php?cat=Cintas Adhesivas">Cintas Adhesivas</a>
+                    <a href="catalogo.php?cat=Lámparas LED y punteros láser">Lámparas LED y punteros láser</a>
                 </div>
             </div>
             

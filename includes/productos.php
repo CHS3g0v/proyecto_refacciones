@@ -1,0 +1,48 @@
+<?php
+
+function producto_ficha(array $producto, array $vinculos = []): array {
+    $nombre = trim($producto['nombre']);
+    $respaldo = '';
+    while (preg_match('/\s*\(\s*Marca\s*:\s*([^()]*)\)\s*$/iuD', $nombre, $sufijo, PREG_OFFSET_CAPTURE)) {
+        if ($respaldo === '') {
+            $respaldo = trim($sufijo[1][0]);
+        }
+        $nombre = rtrim(substr($nombre, 0, $sufijo[0][1]));
+    }
+
+    $nombres_unicos = static function (string $campo) use ($vinculos): array {
+        $nombres = array_map(static fn($fila) => trim($fila[$campo] ?? ''), $vinculos);
+        return array_values(array_unique(array_filter($nombres, static fn($nombre) => $nombre !== '')));
+    };
+    $marcas = $nombres_unicos('Nombre_Marca');
+
+    return [
+        'nombre_limpio' => $nombre,
+        'marca' => $marcas === [] ? $respaldo : implode(', ', $marcas),
+        'modelos' => $nombres_unicos('Nombre_Modelo'),
+    ];
+}
+
+function producto_vinculos(mysqli $db, array $ids): array {
+    if ($ids === []) {
+        return [];
+    }
+    $marcadores = implode(', ', array_fill(0, count($ids), '?'));
+    $filas = $db->execute_query(
+        "SELECT c.Id_Pieza, b.Nombre_Marca, m.Nombre_Modelo FROM compatibilidad_pieza_modelo c
+         JOIN modelos_maquina m ON m.Id_ModeloMaquina = c.Id_ModeloMaquina
+         LEFT JOIN marcas_maquinas b ON b.Id_MarcaMaquina = m.Id_MarcaMaquina
+         WHERE c.Id_Pieza IN ($marcadores)
+         ORDER BY b.Nombre_Marca, m.Nombre_Modelo, m.Id_ModeloMaquina",
+        $ids
+    );
+    $por_producto = [];
+    foreach ($filas as $fila) {
+        $por_producto[(int) $fila['Id_Pieza']][] = $fila;
+    }
+    return $por_producto;
+}
+
+function producto_h($valor): string {
+    return htmlspecialchars((string) $valor, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}

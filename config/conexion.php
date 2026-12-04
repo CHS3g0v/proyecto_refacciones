@@ -1,17 +1,100 @@
 <?php
-// Variables de conexión a XAMPP
+
 $servidor = "localhost";
-$usuario = "root";      
-$password = "";          
+$usuario = "root";
+$password = "";
 $base_datos = "refacciones_textilnet";
+//llave para cambiar el motor ya sea sqlserver o mysql
+$motor_activo = 'mysql';
 
-// Crear la conexión
-$conexion = new mysqli($servidor, $usuario, $password, $base_datos);
+$motor_activo = getenv('TEXTILNET_MOTOR') ?: $motor_activo;
+$base_sqlserver = getenv('TEXTILNET_SQL_DATABASE') ?: 'RefaccionesTextilNet';
+/** @var mysqli $conexion_mysql */
+$conexion_mysql = null;
 
-// Verificar la conexión y forzar el uso de caracteres en español (ñ, tildes)
-if ($conexion->connect_error) {
-    die("Error de conexión: " . $conexion->connect_error);
-} else {
-    $conexion->set_charset("utf8");
+if ($motor_activo !== 'sqlsrv' || empty($solo_consultas_portables)) {
+    $conexion_mysql = new mysqli($servidor, $usuario, $password, $base_datos);
+    $conexion_mysql->set_charset("utf8mb4");
 }
-?>
+
+// Se conservan estos alias porque otras páginas usan $conexion.
+$conexion_mysqli = $conexion_mysql;
+$conexion = $conexion_mysql;
+
+function sqlserver_conexion() {
+    global $base_sqlserver;
+    static $conexion_sqlsrv = null;
+    if ($conexion_sqlsrv !== null) {
+        return $conexion_sqlsrv;
+    }
+    if (!function_exists('sqlsrv_connect')) {
+        throw new RuntimeException('La extensión sqlsrv no está habilitada en este PHP.');
+    }
+    $opciones = [
+        'Database' => $base_sqlserver, 'CharacterSet' => 'UTF-8', 'ReturnDatesAsStrings' => true,
+        'LoginTimeout' => 5, 'Encrypt' => true,
+        'TrustServerCertificate' => true,
+    ];
+    $usuario_sql = getenv('TEXTILNET_SQL_USER');
+    if ($usuario_sql !== false && $usuario_sql !== '') {
+        $opciones['UID'] = $usuario_sql;
+        $opciones['PWD'] = getenv('TEXTILNET_SQL_PASSWORD') ?: '';
+    }
+    $servidor_sql = getenv('TEXTILNET_SQL_SERVER') ?: 'localhost\\SQLEXPRESS';
+    $conexion_sqlsrv = sqlsrv_connect($servidor_sql, $opciones) ?: null;
+    if ($conexion_sqlsrv === null) {
+        throw sqlserver_error('No se pudo conectar a SQL Server');
+    }
+    return $conexion_sqlsrv;
+}
+
+function sqlserver_error(string $contexto): RuntimeException {
+    $error = sqlsrv_errors(SQLSRV_ERR_ERRORS)[0] ?? [];
+    return new RuntimeException($contexto . ': ' . ($error['message'] ?? 'Error del controlador'));
+}
+
+// Consultas de lectura que comparten forma de resultado. Los flujos transaccionales conservan mysqli.
+function consulta_portable(string $sql_mysql, array $parametros = [], ?string $sql_sqlsrv = null): array {
+    global $motor_activo, $conexion_mysql;
+    if ($motor_activo === 'mysql') {
+        return $conexion_mysql->execute_query($sql_mysql, $parametros)->fetch_all(MYSQLI_ASSOC);
+    }
+    if ($motor_activo !== 'sqlsrv') {
+        throw new RuntimeException('Configura el motor activo como mysql o sqlsrv.');
+    }
+
+    $stmt = sqlsrv_query(sqlserver_conexion(), $sql_sqlsrv ?? $sql_mysql, $parametros);
+    if ($stmt === false) {
+        throw sqlserver_error('No se pudo ejecutar la consulta en SQL Server');
+    }
+    try {
+        $filas = [];
+        while (($fila = sqlsrv_fetch_array($stmt, SQLSRV_FETCH_ASSOC)) !== null) {
+            if ($fila === false) {
+                throw sqlserver_error('No se pudo leer el resultado en SQL Server');
+            }
+            $filas[] = $fila;
+        }
+        return $filas;
+    } finally {
+        sqlsrv_free_stmt($stmt);
+    }
+}
+
+function ejecutar_en_ambos($sql_mysql, $sql_sqlsrv = null) {
+    global $conexion_mysql;
+
+    $res_mysql = $conexion_mysql->query($sql_mysql);
+
+    if (function_exists('sqlsrv_connect')) {
+        try {
+            $destino = sqlserver_conexion();
+        } catch (RuntimeException $error) {
+            error_log($error->getMessage());
+            return $res_mysql;
+        }
+        sqlsrv_query($destino, $sql_sqlsrv ?? $sql_mysql);
+    }
+
+    return $res_mysql;
+}

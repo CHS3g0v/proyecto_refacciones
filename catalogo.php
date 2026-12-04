@@ -1,50 +1,42 @@
-<?php 
-include 'includes/header.php'; 
-include 'config/conexion.php'; 
+<?php
+include 'includes/header.php';
+require_once __DIR__ . '/config/conexion.php';
+require_once __DIR__ . '/includes/productos.php';
 
-
-$categoria_actual = isset($_GET['cat']) ? $_GET['cat'] : 'Todos los productos';
-
-if (isset($_GET['cat'])) {
-    $categoria_sql = $conexion->real_escape_string($_GET['cat']);
-    $consulta = "SELECT * FROM productos WHERE categoria = '$categoria_sql'";
-} else {
-    $consulta = "SELECT * FROM productos";
-}
-
-$resultado = $conexion->query($consulta);
+$categoria = is_string($_GET['cat'] ?? null) ? $_GET['cat'] : null;
+$categoria_actual = $categoria ?? 'Todos los productos';
+$consulta = 'SELECT id_producto, nombre, sku, precio, imagen FROM productos';
+$resultado = $categoria === null ? $conexion->query($consulta)
+    : $conexion->execute_query($consulta . ' WHERE categoria = ?', [$categoria]);
+$productos = $resultado->fetch_all(MYSQLI_ASSOC);
+$vinculos = producto_vinculos($conexion, array_column($productos, 'id_producto'));
 ?>
 
 <div class="contenedor-principal">
-    
+
     <h2 style="color: #0033a0; margin-bottom: 20px; font-size: 2rem;">
-        Categoría: <?php echo htmlspecialchars($categoria_actual); ?>
+        Categoría: <?= producto_h($categoria_actual) ?>
     </h2>
 
-    <div class="catalogo-grid">
-        <?php 
-        
-        if($resultado->num_rows > 0) {
-            while($producto = $resultado->fetch_assoc()) { 
-        ?>
+    <main class="grid-productos">
+        <?php foreach ($productos as $producto): ?>
+            <?php $ficha = producto_ficha($producto, $vinculos[$producto['id_producto']] ?? []); ?>
             <div class="producto-card">
                 <div class="producto-imagen">
-                    <img src="assets/img/<?php echo $producto['imagen']; ?>" alt="<?php echo $producto['nombre']; ?>" style="width: 100%; height: 220px; object-fit: contain; padding: 15px;">
+                    <img src="assets/img/<?= rawurlencode($producto['imagen']) ?>" alt="<?= producto_h($ficha['nombre_limpio']) ?>" style="width: 100%; height: 220px; object-fit: contain; padding: 15px;">
                 </div>
                 <div class="producto-info">
-                    <h3 style="font-size: 1.1rem; margin-bottom: 10px;"><?php echo $producto['nombre']; ?></h3>
-                    <p style="color: #888; font-size: 0.9rem; margin-bottom: 10px;">Ref: <?php echo $producto['sku']; ?></p>
+                    <h3 style="font-size: 1.1rem; margin-bottom: 10px;"><?= producto_h($ficha['nombre_limpio']) ?></h3>
+                    <?php require __DIR__ . '/includes/producto_datos.php'; ?>
                     <h4 class="precio" style="color: #d32f2f; font-size: 1.3rem; margin-bottom: 15px;">$<?php echo number_format($producto['precio'], 2); ?> MXN</h4>
-                    <a href="detalle_producto.php?id=<?php echo $producto['id_producto']; ?>" class="btn-pagar" style="display: block; text-align: center;">Ver Detalles</a>
+                    <a href="detalle_producto.php?id=<?= (int) $producto['id_producto'] ?>" class="btn-pagar" style="display: block; text-align: center;">Ver Detalles</a>
                 </div>
             </div>
-        <?php 
-            } 
-        } else {
-            echo "<p>No hay productos disponibles en esta categoría por el momento.</p>";
-        }
-        ?>
-    </div>
+        <?php endforeach; ?>
+        <?php if ($productos === []): ?>
+            <p>No hay productos disponibles en esta categoría por el momento.</p>
+        <?php endif; ?>
+    </main>
 </div>
 
 </body>

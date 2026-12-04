@@ -1,13 +1,14 @@
-<?php include 'includes/header.php'; 
-      include 'config/conexion.php'; 
-      
-      $Consulta = "SELECT * FROM productos LIMIT 4";
-      $resultado = $conexion->query($Consulta);
-      ?>
+<?php
+include 'includes/header.php';
+require_once __DIR__ . '/config/conexion.php';
+require_once __DIR__ . '/includes/productos.php';
+
+$productos = $conexion->query('SELECT id_producto, nombre, sku, precio, imagen FROM productos LIMIT 4')->fetch_all(MYSQLI_ASSOC);
+$vinculos = producto_vinculos($conexion, array_column($productos, 'id_producto'));
+?>
 
 <div class="contenedor-principal fondo-blanco">
 
-<!-- Sección de Bienvenida Corporativa -->
     <div style="background-color: #fff; padding: 40px; border-bottom: 4px solid #fdd835; margin-bottom: 30px;">
         <h1 style="color: #000; font-size: 2.5rem; margin-bottom: 20px;">¡Bienvenidos a Refacciones TextilNet!</h1>
         <p style="color: #444; font-size: 1.1rem; margin-bottom: 15px; line-height: 1.6;">
@@ -24,22 +25,21 @@
     <h2 class="titulo-catalogo">Productos Destacados</h2>
 
     <main class="grid-productos">
-    <?php while($producto = $resultado->fetch_assoc()) { ?>
-        <div class="producto-card">
-            <div class="producto-imagen">
-                <img src="assets/img/<?php echo $producto['imagen']; ?>" alt="<?php echo $producto['nombre']; ?>" style="max-width: 100%; height: auto;">
+        <?php foreach ($productos as $producto): ?>
+            <?php $ficha = producto_ficha($producto, $vinculos[$producto['id_producto']] ?? []); ?>
+            <div class="producto-card">
+                <div class="producto-imagen">
+                    <img src="assets/img/<?= rawurlencode($producto['imagen']) ?>" alt="<?= producto_h($ficha['nombre_limpio']) ?>" style="width: 100%; height: 220px; object-fit: contain; padding: 15px;">
+                </div>
+                <div class="producto-info">
+                    <h3><?= producto_h($ficha['nombre_limpio']) ?></h3>
+                    <?php require __DIR__ . '/includes/producto_datos.php'; ?>
+                    <h4 class="precio">$<?php echo number_format($producto['precio'], 2); ?> MXN</h4>
+                    <a href="detalle_producto.php?id=<?= (int) $producto['id_producto'] ?>" class="btn-pagar btn-block">Ver Detalles</a>
+                </div>
             </div>
-            <div class="producto-info">
-                <h3><?php echo $producto['nombre']; ?></h3>
-                <p class="sku">Ref: <?php echo $producto['sku']; ?></p>
-                <h4 class="precio">$<?php echo number_format($producto['precio'], 2); ?> MXN</h4>
-                <a href="detalle_producto.php?id=<?php echo $producto['id_producto']; ?>" class="btn-pagar btn-block">Ver Detalles</a>
-            </div>
-        </div>
-    <?php } ?>
-</main>
-        
-        
+        <?php endforeach; ?>
+    </main>
 
 </div>
 

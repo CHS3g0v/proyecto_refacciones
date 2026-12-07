@@ -35,6 +35,7 @@ function admin_tabla(array $titulos, array $filas): void {
 }
 
 $pestanas = ['productos' => 'Productos', 'inventario' => 'Inventario', 'empleados' => 'Empleados', 'pedidos' => 'Pedidos', 'auditoria' => 'Auditoría y Bitácora'];
+$motores_lectura = ['mysql' => 'MariaDB (MySQL)', 'sqlsrv' => 'SQL Server'];
 $pestana = admin_texto($_GET['tab'] ?? null);
 if (!isset($pestanas[$pestana])) {
     $pestana = 'productos';
@@ -44,8 +45,8 @@ $autor = (int) ($_SESSION['id_usuario'] ?? 1);
 $_SESSION['admin_csrf'] ??= bin2hex(random_bytes(32));
 $csrf = $_SESSION['admin_csrf'];
 $mensaje = $_SESSION['admin_mensaje'] ?? '';
-unset($_SESSION['admin_mensaje']);
-$error = '';
+$error = $_SESSION['admin_alerta_motor'] ?? '';
+unset($_SESSION['admin_mensaje'], $_SESSION['admin_alerta_motor']);
 $datos_listos = false;
 $editar = compra_entero($_GET['editar'] ?? null);
 $producto = null;
@@ -55,7 +56,8 @@ $empleado_id = $pestana === 'empleados' && array_key_exists('editar', $_GET)
 
 try {
     require_once __DIR__ . '/config/conexion.php';
-    if ($_SERVER['REQUEST_METHOD'] === 'POST' && $pestana === 'pedidos') {
+    $cambio_motor = ($_POST['accion'] ?? '') === 'cambiar_motor';
+    if ($_SERVER['REQUEST_METHOD'] === 'POST' && $pestana === 'pedidos' && !$cambio_motor) {
         http_response_code(405);
         header('Allow: GET, HEAD');
         $error = 'La pestaña Pedidos es de solo lectura.';
@@ -65,6 +67,26 @@ try {
             if (!is_string($token) || !hash_equals($csrf, $token)) {
                 http_response_code(403);
                 throw new CompraException('Recarga el panel antes de guardar cambios.');
+            }
+            if ($cambio_motor) {
+                $nuevo_motor = $_POST['motor'] ?? null;
+                if (!is_string($nuevo_motor) || !isset($motores_lectura[$nuevo_motor])) {
+                    http_response_code(400);
+                    throw new CompraException('Selecciona un motor de lectura válido.');
+                }
+                try {
+                    if ($nuevo_motor === 'sqlsrv') {
+                        sqlserver_conexion();
+                    }
+                    $_SESSION['motor_activo'] = $nuevo_motor;
+                    $_SESSION['admin_mensaje'] = 'Motor de lectura cambiado en caliente a ' . $motores_lectura[$nuevo_motor] . '.';
+                } catch (Throwable $e) {
+                    error_log('No se pudo cambiar el motor de lectura: ' . $e->getMessage());
+                    $_SESSION['motor_activo'] = 'mysql';
+                    $_SESSION['admin_alerta_motor'] = 'SQL Server no está disponible. Las lecturas continúan en MariaDB.';
+                }
+                header('Location: panel_admin.php?tab=' . $pestana, true, 303);
+                exit;
             }
             if ($pestana === 'productos') {
                 if (($_POST['accion'] ?? '') === 'eliminar_producto') {
@@ -229,6 +251,24 @@ require __DIR__ . '/includes/header.php';
             <a href="panel_admin.php?tab=<?= $clave ?>" <?= $pestana === $clave ? 'aria-current="page"' : '' ?>><?= admin_h($titulo) ?></a>
         <?php endforeach; ?>
     </nav>
+    <?php if (isset($motor_activo)): ?>
+        <form class="admin-pestanas" method="post" action="panel_admin.php?tab=<?= admin_h($pestana) ?>"
+              aria-label="Cambiar motor de lectura" style="align-items: center; margin-bottom: 0;">
+            <input type="hidden" name="accion" value="cambiar_motor">
+            <input type="hidden" name="csrf" value="<?= admin_h($csrf) ?>">
+            <span>Motor de lectura</span>
+            <?php foreach ($motores_lectura as $motor => $etiqueta): ?>
+                <?php $activo = $motor === $motor_activo; ?>
+                <button class="btn-formulario" type="submit" name="motor" value="<?= $motor ?>"
+                        aria-pressed="<?= $activo ? 'true' : 'false' ?>"
+                        style="width: auto; padding: 8px 12px; border: 1px solid #0033a0;
+                               background: <?= $activo ? '#0033a0' : '#fff' ?>; color: <?= $activo ? '#fff' : '#0033a0' ?>;">
+                    <?= admin_h($etiqueta) ?>
+                </button>
+            <?php endforeach; ?>
+        </form>
+        <p><small>Las lecturas portables usan el motor seleccionado. Las operaciones transaccionales se ejecutan en MariaDB.</small></p>
+    <?php endif; ?>
     <?php if ($error !== ''): ?>
         <p class="perfil-aviso perfil-error" role="alert"><?= admin_h($error) ?></p>
     <?php elseif ($mensaje !== ''): ?>
@@ -600,7 +640,6 @@ require __DIR__ . '/includes/header.php';
             <?php endif; ?>
         </section>
     <?php elseif ($datos_listos): ?>
-        <p>Motor de lectura: <strong><?= $motor_activo === 'sqlsrv' ? 'SQL Server' : 'MySQL' ?></strong></p>
         <?php foreach ($auditoria as $titulo => [$columnas, $filas]): ?>
             <section class="tarjeta-formulario admin-seccion">
                 <h2 class="titulo-formulario"><?= admin_h($titulo) ?></h2>

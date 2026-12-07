@@ -1,13 +1,19 @@
 <?php
 
+if (PHP_SAPI !== 'cli' && session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+
 $servidor = "localhost";
 $usuario = "root";
 $password = "";
 $base_datos = "refacciones_textilnet";
-//llave para cambiar el motor ya sea sqlserver o mysql
-$motor_activo = 'mysql';
-
-$motor_activo = getenv('TEXTILNET_MOTOR') ?: $motor_activo;
+$motor_sesion = $_SESSION['motor_activo'] ?? null;
+$motor_entorno = getenv('TEXTILNET_MOTOR');
+$motores_validos = ['mysql', 'sqlsrv'];
+$motor_activo = in_array($motor_sesion, $motores_validos, true)
+    ? $motor_sesion
+    : (in_array($motor_entorno, $motores_validos, true) ? $motor_entorno : 'mysql');
 $base_sqlserver = getenv('TEXTILNET_SQL_DATABASE') ?: 'RefaccionesTextilNet';
 /** @var mysqli $conexion_mysql */
 $conexion_mysql = null;

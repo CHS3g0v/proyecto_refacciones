@@ -5,8 +5,9 @@ require_once 'config/conexion.php';
 function registrar_intento(mysqli $conexion, ?int $id_usuario, string $correo, int $exito): void {
     $correo_intento = mb_substr($correo, 0, 150, 'UTF-8');
     $ip_origen = substr($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0', 0, 45);
-    $consulta = $conexion->prepare('INSERT INTO bitacora_acceso (id_usuario, correo_intento, exito, ip_origen) VALUES (?, ?, ?, ?)');
-    $consulta->bind_param('isis', $id_usuario, $correo_intento, $exito, $ip_origen);
+    $consulta = $conexion->prepare('INSERT INTO bitacora_acceso (id_usuario, correo_intento, exito, ip_origen, creado_por) VALUES (?, ?, ?, ?, ?)');
+    $autor = $exito === 1 ? (int) ($_SESSION['id_usuario'] ?? 1) : 1;
+    $consulta->bind_param('isisi', $id_usuario, $correo_intento, $exito, $ip_origen, $autor);
     $consulta->execute();
     $consulta->close();
 }

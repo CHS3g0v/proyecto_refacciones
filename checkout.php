@@ -114,7 +114,7 @@ if ($comprobante === null) {
             }
             $huella = is_string($_POST['resumen'] ?? null) ? $_POST['resumen'] : '';
             $resultado = compra_registrar(
-                $conexion, $carrito, $id_usuario, $id_cliente, $_SESSION['nombre'],
+                $conexion, $carrito, $id_usuario, $id_cliente,
                 $selecciones['envio'], $selecciones['facturacion'], $selecciones['metodo'], $selecciones['paqueteria'], $huella
             );
             $_SESSION['checkout_comprobante'] = $resultado + ['usuario' => $id_usuario, 'cliente' => $id_cliente];

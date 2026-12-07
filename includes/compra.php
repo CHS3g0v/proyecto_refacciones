@@ -94,7 +94,7 @@ function compra_perfil_listo(mysqli $conexion, int $cliente): bool {
         && (int) $datos['tiene_envio'] === 1;
 }
 
-function compra_registrar(mysqli $conexion, array $carrito, int $usuario, int $cliente, string $nombre,
+function compra_registrar(mysqli $conexion, array $carrito, int $usuario, int $cliente,
     int $direccion_envio, ?int $direccion_factura, int $metodo, int $paqueteria, string $huella): array
 {
     $solicita_factura = $direccion_factura !== null && $direccion_factura !== 0;
@@ -157,13 +157,13 @@ function compra_registrar(mysqli $conexion, array $carrito, int $usuario, int $c
             $conexion->execute_query(
                 'INSERT INTO pedidos (id_usuario, idCliente, subtotal, total, cantidad, id_estatus_pedido, creado_por)
                  VALUES (?, ?, ?, ?, ?, 2, ?)',
-                [$usuario, $cliente, $subtotal, $total, $resumen['cantidad'], $nombre]
+                [$usuario, $cliente, $subtotal, $total, $resumen['cantidad'], $usuario]
             );
             $pedido = (int) $conexion->insert_id;
             foreach ($resumen['articulos'] as $id => $articulo) {
                 $conexion->execute_query(
-                    'INSERT INTO detalle_pedidos (id_pedido, id_producto, cantidad, precio_unitario, subtotal) VALUES (?, ?, ?, ?, ?)',
-                    [$pedido, $id, $articulo['cantidad'], compra_decimal($articulo['precio']), compra_decimal($articulo['subtotal'])]
+                    'INSERT INTO detalle_pedidos (id_pedido, id_producto, cantidad, precio_unitario, subtotal, creado_por) VALUES (?, ?, ?, ?, ?, ?)',
+                    [$pedido, $id, $articulo['cantidad'], compra_decimal($articulo['precio']), compra_decimal($articulo['subtotal']), $usuario]
                 );
             }
 
@@ -172,21 +172,21 @@ function compra_registrar(mysqli $conexion, array $carrito, int $usuario, int $c
                 $conexion->execute_query(
                     'INSERT INTO facturas (IdPedido, idCliente, idImpuesto, Fecha_Facturacion, IdDireccion_Facturacion, SubTotal, IdEstatus, creado_por)
                      VALUES (?, ?, 1, NOW(), ?, ?, 5, ?)',
-                    [$pedido, $cliente, $direccion_factura, $subtotal, $nombre]
+                    [$pedido, $cliente, $direccion_factura, $subtotal, $usuario]
                 );
                 $factura = (int) $conexion->insert_id;
             }
             $conexion->execute_query(
-                'INSERT INTO guias_envio (IdPedido, idCliente, IdDirecciones_Envio, IdPaqueteria, Costo_Envio, IdEstatusEnvio)
-                 VALUES (?, ?, ?, ?, ?, 1)',
-                [$pedido, $cliente, $direccion_envio, $paqueteria, compra_decimal($resumen['envio'])]
+                'INSERT INTO guias_envio (IdPedido, idCliente, IdDirecciones_Envio, IdPaqueteria, Costo_Envio, IdEstatusEnvio, creado_por)
+                 VALUES (?, ?, ?, ?, ?, 1, ?)',
+                [$pedido, $cliente, $direccion_envio, $paqueteria, compra_decimal($resumen['envio']), $usuario]
             );
             $guia = (int) $conexion->insert_id;
             // Sin factura, IdFactura admite NULL y Comprobante conserva la referencia al pedido.
             $conexion->execute_query(
-                'INSERT INTO pagos_cliente (IdFactura, FechaPago, Monto_Pagado, Id_MetodoPago, Comprobante)
-                 VALUES (?, NOW(), ?, ?, ?)',
-                [$factura, $total, $metodo, 'SIM-PED-' . $pedido]
+                'INSERT INTO pagos_cliente (IdFactura, FechaPago, Monto_Pagado, Id_MetodoPago, Comprobante, creado_por)
+                 VALUES (?, NOW(), ?, ?, ?, ?)',
+                [$factura, $total, $metodo, 'SIM-PED-' . $pedido, $usuario]
             );
 
             $ultimo = $conexion->query(
@@ -200,15 +200,15 @@ function compra_registrar(mysqli $conexion, array $carrito, int $usuario, int $c
                 $conexion->execute_query(
                     'UPDATE inventario_fisico SET Cantidad_Actual = Cantidad_Actual - ?, modificado_por = ?
                      WHERE Id_Inventario = ? AND Cantidad_Actual >= ?',
-                    [$salida, $nombre, $inventario, $salida]
+                    [$salida, $usuario, $inventario, $salida]
                 );
                 if ($conexion->affected_rows !== 1) {
                     throw new CompraException('El stock cambió durante la compra. Revisa tu carrito e inténtalo de nuevo.');
                 }
                 $conexion->execute_query(
-                    'INSERT INTO historial_movimientos_inventario (Id_Movimiento, Id_Pieza, Id_TipoMovimiento, Cantidad, Fecha_Movimiento, Observaciones)
-                     VALUES (?, ?, 2, ?, NOW(), ?)',
-                    [++$movimiento, $id, $salida, 'Pedido ' . $pedido . ', almacén ' . $almacen]
+                    'INSERT INTO historial_movimientos_inventario (Id_Movimiento, Id_Pieza, Id_TipoMovimiento, Cantidad, Fecha_Movimiento, Observaciones, creado_por)
+                     VALUES (?, ?, 2, ?, NOW(), ?, ?)',
+                    [++$movimiento, $id, $salida, 'Pedido ' . $pedido . ', almacén ' . $almacen, $usuario]
                 );
             }
 

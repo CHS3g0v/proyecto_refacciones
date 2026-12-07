@@ -63,6 +63,7 @@ function perfil_eliminar_direccion(mysqli $db, string $tipo, int $id_direccion, 
 }
 
 $id_cliente = (int) ($_SESSION['idCliente'] ?? 0);
+$autor = (int) ($_SESSION['id_usuario'] ?? 1);
 $mensaje = $_SESSION['perfil_confirmacion'] ?? '';
 unset($_SESSION['perfil_confirmacion']);
 $aviso_compra = $_SESSION['perfil_aviso_compra'] ?? false;
@@ -160,7 +161,7 @@ try {
                             'UPDATE clientes SET RazonSocial_o_Nombre = ?, RFC = ?, IdTipoCliente = ?, modificado_por = ?
                              WHERE idCliente = ?'
                         );
-                        $consulta->execute([$razon, $rfc === '' ? null : $rfc, $tipo, $_SESSION['nombre'], $id_cliente]);
+                        $consulta->execute([$razon, $rfc === '' ? null : $rfc, $tipo, $autor, $id_cliente]);
                         $consulta->close();
                         $confirmacion = 'Datos fiscales guardados.';
                     } catch (mysqli_sql_exception $e) {
@@ -199,15 +200,15 @@ try {
                 } else {
                     if ($accion === 'envio') {
                         $consulta = $conexion->prepare(
-                            'INSERT INTO direcciones_envio (IdCliente, IdColonia, CalleNumero, Referencias)
-                             VALUES (?, ?, ?, ?)'
+                            'INSERT INTO direcciones_envio (IdCliente, IdColonia, CalleNumero, Referencias, creado_por)
+                             VALUES (?, ?, ?, ?, ?)'
                         );
-                        $consulta->execute([$id_cliente, $colonia, $calle, $referencias === '' ? null : $referencias]);
+                        $consulta->execute([$id_cliente, $colonia, $calle, $referencias === '' ? null : $referencias, $autor]);
                     } else {
                         $consulta = $conexion->prepare(
-                            'INSERT INTO direcciones_facturacion (IdCliente, IdColonia, CalleNumero) VALUES (?, ?, ?)'
+                            'INSERT INTO direcciones_facturacion (IdCliente, IdColonia, CalleNumero, creado_por) VALUES (?, ?, ?, ?)'
                         );
-                        $consulta->execute([$id_cliente, $colonia, $calle]);
+                        $consulta->execute([$id_cliente, $colonia, $calle, $autor]);
                     }
                     $consulta->close();
                     $confirmacion = 'Dirección guardada.';

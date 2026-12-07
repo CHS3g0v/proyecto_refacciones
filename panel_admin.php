@@ -40,6 +40,7 @@ if (!isset($pestanas[$pestana])) {
     $pestana = 'productos';
 }
 $solo_consultas_portables = $pestana === 'auditoria';
+$autor = (int) ($_SESSION['id_usuario'] ?? 1);
 $_SESSION['admin_csrf'] ??= bin2hex(random_bytes(32));
 $csrf = $_SESSION['admin_csrf'];
 $mensaje = $_SESSION['admin_mensaje'] ?? '';
@@ -72,20 +73,20 @@ try {
                     header('Location: panel_admin.php?tab=productos', true, 303);
                     exit;
                 }
-                $id = admin_guardar_producto($conexion, $_POST, $_FILES['imagen'] ?? [], $_SESSION['nombre']);
+                $id = admin_guardar_producto($conexion, $_POST, $_FILES['imagen'] ?? [], $autor);
                 $_SESSION['admin_mensaje'] = 'Producto guardado.';
                 header('Location: panel_admin.php?tab=productos&editar=' . $id, true, 303);
                 exit;
             }
             if ($pestana === 'inventario') {
                 admin_entrada($conexion, compra_entero($_POST['producto'] ?? null), compra_entero($_POST['almacen'] ?? null),
-                    compra_entero($_POST['cantidad'] ?? null), admin_texto($_POST['observaciones'] ?? null), $_SESSION['nombre']);
+                    compra_entero($_POST['cantidad'] ?? null), admin_texto($_POST['observaciones'] ?? null), $autor);
                 $_SESSION['admin_mensaje'] = 'Entrada de mercancía registrada.';
                 header('Location: panel_admin.php?tab=inventario', true, 303);
                 exit;
             }
             if ($pestana === 'empleados') {
-                $id = admin_guardar_empleado($conexion, $_POST, $empleado_id);
+                $id = admin_guardar_empleado($conexion, $_POST, $empleado_id, $autor);
                 $_SESSION['admin_mensaje'] = 'Empleado guardado.';
                 header('Location: panel_admin.php?tab=empleados&editar=' . $id, true, 303);
                 exit;
@@ -184,23 +185,31 @@ try {
             $filtros_pedidos, static fn (string $valor): bool => $valor !== ''
         ));
     } else {
-        $auditoria = [
+        $secciones_auditoria = [
             'Bitácora de acceso' => [
                 ['ID', 'Usuario', 'Correo del intento', 'Resultado', 'IP', 'Fecha'],
-                consulta_portable("SELECT id_bitacora, id_usuario, correo_intento,
-                    CASE WHEN exito = 1 THEN 'Permitido' ELSE 'Denegado' END AS resultado, ip_origen, fecha_evento
-                    FROM bitacora_acceso ORDER BY id_bitacora DESC"),
+                "t.id_bitacora, t.id_usuario, t.correo_intento,
+                    CASE WHEN t.exito = 1 THEN 'Permitido' ELSE 'Denegado' END AS resultado, t.ip_origen, t.fecha_evento",
+                'bitacora_acceso', 'id_bitacora',
             ],
-            'Usuarios' => [['ID', 'Nombre'], consulta_portable(
-                'SELECT id_usuario, nombre, creado_por, fecha_creacion, modificado_por, fecha_modificacion FROM usuarios ORDER BY id_usuario DESC'
-            )],
-            'Pedidos' => [['Pedido', 'Cliente'], consulta_portable(
-                'SELECT id_pedido, idCliente, creado_por, fecha_creacion, modificado_por, fecha_modificacion FROM pedidos ORDER BY id_pedido DESC'
-            )],
-            'Facturas' => [['Factura', 'Pedido', 'Cliente'], consulta_portable(
-                'SELECT IdFactura, IdPedido, idCliente, creado_por, fecha_creacion, modificado_por, fecha_modificacion FROM facturas ORDER BY IdFactura DESC'
-            )],
+            'Usuarios' => [['ID', 'Nombre'], 't.id_usuario, t.nombre', 'usuarios', 'id_usuario'],
+            'Pedidos' => [['Pedido', 'Cliente'], 't.id_pedido, t.idCliente', 'pedidos', 'id_pedido'],
+            'Facturas' => [['Factura', 'Pedido', 'Cliente'], 't.IdFactura, t.IdPedido, t.idCliente', 'facturas', 'IdFactura'],
         ];
+        $auditoria = [];
+        foreach ($secciones_auditoria as $titulo => [$columnas, $campos, $tabla, $orden]) {
+            $auditoria[$titulo] = [
+                array_merge($columnas, ['ID creador', 'Nombre del creador', 'Fecha de creación',
+                    'ID modificador', 'Nombre del modificador', 'Fecha de modificación']),
+                consulta_portable("SELECT $campos,
+                    t.creado_por, creador.nombre AS nombre_creador, t.fecha_creacion,
+                    t.modificado_por, modificador.nombre AS nombre_modificador, t.fecha_modificacion
+                    FROM $tabla t
+                    LEFT JOIN usuarios creador ON creador.id_usuario = t.creado_por
+                    LEFT JOIN usuarios modificador ON modificador.id_usuario = t.modificado_por
+                    ORDER BY t.$orden DESC"),
+            ];
+        }
     }
     $datos_listos = true;
 } catch (Throwable $e) {
@@ -595,12 +604,7 @@ require __DIR__ . '/includes/header.php';
         <?php foreach ($auditoria as $titulo => [$columnas, $filas]): ?>
             <section class="tarjeta-formulario admin-seccion">
                 <h2 class="titulo-formulario"><?= admin_h($titulo) ?></h2>
-                <?php
-                if ($titulo !== 'Bitácora de acceso') {
-                    $columnas = array_merge($columnas, ['Creado por', 'Fecha de creación', 'Modificado por', 'Fecha de modificación']);
-                }
-                admin_tabla($columnas, $filas);
-                ?>
+                <?php admin_tabla($columnas, $filas); ?>
             </section>
         <?php endforeach; ?>
     <?php endif; ?>

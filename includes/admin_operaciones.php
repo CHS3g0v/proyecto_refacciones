@@ -38,7 +38,7 @@ function admin_subir_imagen(array $archivo): ?string {
 }
 
 // Se llama dentro de la transacción y con el bloqueo del catálogo adquirido.
-function admin_modelo_por_nombre(mysqli $db, string $marca, string $modelo): int {
+function admin_modelo_por_nombre(mysqli $db, string $marca, string $modelo, int $autor): int {
     $id_marca = $db->execute_query(
         'SELECT Id_MarcaMaquina FROM marcas_maquinas WHERE TRIM(Nombre_Marca) = ? ORDER BY Id_MarcaMaquina LIMIT 1 FOR UPDATE',
         [$marca]
@@ -51,7 +51,7 @@ function admin_modelo_por_nombre(mysqli $db, string $marca, string $modelo): int
         if ($marca_id > COMPRA_CANTIDAD_MAXIMA) {
             throw new CompraException('El catálogo de marcas llegó a su límite de folios.');
         }
-        $db->execute_query('INSERT INTO marcas_maquinas (Id_MarcaMaquina, Nombre_Marca) VALUES (?, ?)', [$marca_id, $marca]);
+        $db->execute_query('INSERT INTO marcas_maquinas (Id_MarcaMaquina, Nombre_Marca, creado_por) VALUES (?, ?, ?)', [$marca_id, $marca, $autor]);
     }
 
     $id_modelo = $db->execute_query(
@@ -69,13 +69,13 @@ function admin_modelo_por_nombre(mysqli $db, string $marca, string $modelo): int
         throw new CompraException('El catálogo de modelos llegó a su límite de folios.');
     }
     $db->execute_query(
-        'INSERT INTO modelos_maquina (Id_ModeloMaquina, Id_MarcaMaquina, Nombre_Modelo) VALUES (?, ?, ?)',
-        [$modelo_id, $marca_id, $modelo]
+        'INSERT INTO modelos_maquina (Id_ModeloMaquina, Id_MarcaMaquina, Nombre_Modelo, creado_por) VALUES (?, ?, ?, ?)',
+        [$modelo_id, $marca_id, $modelo, $autor]
     );
     return $modelo_id;
 }
 
-function admin_guardar_producto(mysqli $db, array $datos, array $archivo, string $autor): int {
+function admin_guardar_producto(mysqli $db, array $datos, array $archivo, int $autor): int {
     $id = compra_entero($datos['id'] ?? null);
     if ($id === 0 && ($datos['id'] ?? '') !== '') {
         throw new CompraException('El producto seleccionado no es válido.');
@@ -139,7 +139,7 @@ function admin_guardar_producto(mysqli $db, array $datos, array $archivo, string
             }
         }
         if ($modelo_por_nombre) {
-            $modelo = admin_modelo_por_nombre($db, $marca_nueva, $modelo_nuevo);
+            $modelo = admin_modelo_por_nombre($db, $marca_nueva, $modelo_nuevo, $autor);
         }
 
         $ficha_anterior = $anterior === null ? null : producto_ficha($anterior);
@@ -180,9 +180,9 @@ function admin_guardar_producto(mysqli $db, array $datos, array $archivo, string
         }
         if ($modelo > 0) {
             $db->execute_query(
-                'INSERT INTO compatibilidad_pieza_modelo (Id_Pieza, Id_ModeloMaquina) VALUES (?, ?)
-                 ON DUPLICATE KEY UPDATE Id_ModeloMaquina = VALUES(Id_ModeloMaquina)',
-                [$id, $modelo]
+                'INSERT INTO compatibilidad_pieza_modelo (Id_Pieza, Id_ModeloMaquina, creado_por) VALUES (?, ?, ?)
+                 ON DUPLICATE KEY UPDATE modificado_por = VALUES(creado_por)',
+                [$id, $modelo, $autor]
             );
         }
         $db->commit();
@@ -257,7 +257,7 @@ function admin_eliminar_producto(mysqli $db, int $id_producto): void {
     }
 }
 
-function admin_entrada(mysqli $db, int $producto, int $almacen, int $cantidad, string $notas, string $autor): void {
+function admin_entrada(mysqli $db, int $producto, int $almacen, int $cantidad, string $notas, int $autor): void {
     if ($producto === 0 || $almacen === 0 || $cantidad === 0) {
         throw new CompraException('Elige un producto y un almacén, e ingresa una cantidad entera positiva.');
     }
@@ -291,8 +291,8 @@ function admin_entrada(mysqli $db, int $producto, int $almacen, int $cantidad, s
                     throw new CompraException('El inventario llegó a su límite de folios.');
                 }
                 $db->execute_query(
-                    'INSERT INTO inventario_fisico (Id_Inventario, Id_Pieza, Id_Almacen, Cantidad_Actual, creado_por, modificado_por)
-                     VALUES (?, ?, ?, ?, ?, ?)', [$id, $producto, $almacen, $nuevo_total, $autor, $autor]
+                    'INSERT INTO inventario_fisico (Id_Inventario, Id_Pieza, Id_Almacen, Cantidad_Actual, creado_por)
+                     VALUES (?, ?, ?, ?, ?)', [$id, $producto, $almacen, $nuevo_total, $autor]
                 );
             } else {
                 $db->execute_query('UPDATE inventario_fisico SET Cantidad_Actual = ?, modificado_por = ? WHERE Id_Inventario = ?',
@@ -307,8 +307,8 @@ function admin_entrada(mysqli $db, int $producto, int $almacen, int $cantidad, s
             }
             // 1 = Entrada por compra, de acuerdo con tipos_movimiento_inventario.
             $db->execute_query(
-                'INSERT INTO historial_movimientos_inventario (Id_Movimiento, Id_Pieza, Id_TipoMovimiento, Cantidad, Fecha_Movimiento, Observaciones)
-                 VALUES (?, ?, 1, ?, NOW(), ?)', [$movimiento, $producto, $cantidad, $observaciones]
+                'INSERT INTO historial_movimientos_inventario (Id_Movimiento, Id_Pieza, Id_TipoMovimiento, Cantidad, Fecha_Movimiento, Observaciones, creado_por)
+                 VALUES (?, ?, 1, ?, NOW(), ?, ?)', [$movimiento, $producto, $cantidad, $observaciones, $autor]
             );
             $db->commit();
         } catch (Throwable $e) {
@@ -364,7 +364,7 @@ function admin_listar_empleados(mysqli $db): array {
     )->fetch_all(MYSQLI_ASSOC);
 }
 
-function admin_guardar_empleado(mysqli $db, array $datos, ?int $id): int {
+function admin_guardar_empleado(mysqli $db, array $datos, ?int $id, int $autor): int {
     if ($id === 0) {
         throw new CompraException('Selecciona un empleado válido para editar.');
     }
@@ -403,23 +403,23 @@ function admin_guardar_empleado(mysqli $db, array $datos, ?int $id): int {
 
     $valores = [$nombres, $app, $apm === '' ? null : $apm, $rfc === '' ? null : $rfc,
         $curp === '' ? null : $curp, $nss === '' ? null : $nss, $puesto, $turno, $estatus,
-        $fecha === '' ? null : $fecha];
+        $fecha === '' ? null : $fecha, $autor];
     if ($id === null) {
         $insertar = $db->prepare(
-            'INSERT INTO empleados (Nombres, App, Apm, RFC, CURP, NSS, IdPuesto, IdTurno, IdEstatus, Fecha_Ingreso)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            'INSERT INTO empleados (Nombres, App, Apm, RFC, CURP, NSS, IdPuesto, IdTurno, IdEstatus, Fecha_Ingreso, creado_por)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         );
-        $insertar->bind_param('ssssssiiis', ...$valores);
+        $insertar->bind_param('ssssssiiisi', ...$valores);
         $insertar->execute();
         return $db->insert_id;
     }
 
     $actualizar = $db->prepare(
         'UPDATE empleados SET Nombres = ?, App = ?, Apm = ?, RFC = ?, CURP = ?, NSS = ?,
-         IdPuesto = ?, IdTurno = ?, IdEstatus = ?, Fecha_Ingreso = ? WHERE IdEmpleado = ?'
+         IdPuesto = ?, IdTurno = ?, IdEstatus = ?, Fecha_Ingreso = ?, modificado_por = ? WHERE IdEmpleado = ?'
     );
     $valores[] = $id;
-    $actualizar->bind_param('ssssssiiisi', ...$valores);
+    $actualizar->bind_param('ssssssiiisii', ...$valores);
     $actualizar->execute();
     if ($actualizar->affected_rows === 0 && !$db->execute_query(
         'SELECT 1 FROM empleados WHERE IdEmpleado = ?', [$id]

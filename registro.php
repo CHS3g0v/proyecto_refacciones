@@ -41,12 +41,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $conexion->begin_transaction();
                 $transaccion_abierta = true;
                 $sql_cliente = $conexion->prepare('INSERT INTO clientes (RazonSocial_o_Nombre, RFC, IdTipoCliente, IdEstatus, Limite_Credito, creado_por) VALUES (?, NULLIF(?, \'\'), 5, 1, 0.00, ?)');
-                $sql_cliente->bind_param('sss', $nombre, $rfc, $nombre);
+                $autor = 1;
+                $sql_cliente->bind_param('ssi', $nombre, $rfc, $autor);
                 $sql_cliente->execute();
                 $sql_cliente->close();
                 $id_cliente_nuevo = $conexion->insert_id;
                 $sql_usuario = $conexion->prepare('INSERT INTO usuarios (nombre, correo, password, id_rol, idCliente, creado_por) VALUES (?, ?, ?, 2, ?, ?)');
-                $sql_usuario->bind_param('sssis', $nombre, $correo, $password_hash, $id_cliente_nuevo, $nombre);
+                $sql_usuario->bind_param('sssii', $nombre, $correo, $password_hash, $id_cliente_nuevo, $autor);
                 $sql_usuario->execute();
                 $sql_usuario->close();
                 $conexion->commit();

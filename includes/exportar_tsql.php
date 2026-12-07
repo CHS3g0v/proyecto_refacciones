@@ -240,6 +240,11 @@ function sinc_esquema_y_datos(mysqli $db, string $base): array {
 
     foreach ($foraneas as $tabla => $llaves) {
         foreach ($llaves as $n => $fk) {
+            // Dos FK al mismo usuario crean rutas múltiples de cascada en SQL Server.
+            if ($fk['padre'] === 'usuarios' && $fk['referencias'] === ['id_usuario']
+                && in_array($fk['columnas'], [['creado_por'], ['modificado_por']], true)) {
+                $fk['update'] = 'NO ACTION';
+            }
             if (isset($filtrados[$fk['padre']][$fk['indice']])) {
                 throw new RuntimeException('Una llave foránea apunta a un índice único nulo que SQL Server no admite como destino.');
             }
@@ -252,6 +257,7 @@ function sinc_esquema_y_datos(mysqli $db, string $base): array {
     foreach ($consulta('SELECT TRIGGER_NAME,EVENT_OBJECT_TABLE,ACTION_TIMING,EVENT_MANIPULATION,ACTION_STATEMENT
                          FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA=DATABASE() ORDER BY TRIGGER_NAME') as $r) {
         $cuerpo = preg_replace('/\s+/', '', strtolower($r['ACTION_STATEMENT']));
+        $cuerpo = str_replace(['now()', 'current_timestamp()'], 'current_timestamp', $cuerpo);
         if ($r['ACTION_TIMING'] !== 'BEFORE' || $r['EVENT_MANIPULATION'] !== 'UPDATE'
             || $cuerpo !== 'beginsetnew.creado_por=old.creado_por;setnew.fecha_creacion=old.fecha_creacion;setnew.fecha_modificacion=current_timestamp;end') {
             throw new RuntimeException('Trigger MySQL sin equivalencia automática: ' . $r['TRIGGER_NAME']);

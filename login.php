@@ -15,6 +15,7 @@ function registrar_intento(mysqli $conexion, ?int $id_usuario, string $correo, i
 $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $usuario_anterior = $_SESSION['id_usuario'] ?? null;
     unset($_SESSION['id_usuario'], $_SESSION['nombre'], $_SESSION['id_rol'], $_SESSION['idCliente']);
     $correo = is_string($_POST['correo'] ?? null) ? trim($_POST['correo']) : '';
     $password = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
@@ -48,6 +49,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($acceso_valido) {
             if (!session_regenerate_id(true)) {
                 throw new RuntimeException('No se pudo regenerar la sesión');
+            }
+            if ($usuario_anterior !== $id_usuario_intento) {
+                unset(
+                    $_SESSION['carrito'], $_SESSION['carrito_csrf'], $_SESSION['carrito_error'],
+                    $_SESSION['checkout_csrf'], $_SESSION['checkout_comprobante'],
+                    $_SESSION['volver_a_checkout'], $_SESSION['perfil_aviso_compra']
+                );
             }
             $_SESSION['id_usuario'] = $id_usuario_intento;
             $_SESSION['nombre'] = $usuario['nombre'];

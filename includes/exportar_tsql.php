@@ -256,13 +256,43 @@ function sinc_esquema_y_datos(mysqli $db, string $base): array {
 
     foreach ($consulta('SELECT TRIGGER_NAME,EVENT_OBJECT_TABLE,ACTION_TIMING,EVENT_MANIPULATION,ACTION_STATEMENT
                          FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA=DATABASE() ORDER BY TRIGGER_NAME') as $r) {
-        $cuerpo = preg_replace('/\s+/', '', strtolower($r['ACTION_STATEMENT']));
-        $cuerpo = str_replace(['now()', 'current_timestamp()'], 'current_timestamp', $cuerpo);
-        if ($r['ACTION_TIMING'] !== 'BEFORE' || $r['EVENT_MANIPULATION'] !== 'UPDATE'
-            || $cuerpo !== 'beginsetnew.creado_por=old.creado_por;setnew.fecha_creacion=old.fecha_creacion;setnew.fecha_modificacion=current_timestamp;end') {
+        $normalizar = static fn(string $cuerpo): string => str_replace(
+            ['now()', 'current_timestamp()'], 'current_timestamp', preg_replace('/\s+/', '', strtolower($cuerpo))
+        );
+        $cuerpo = $normalizar($r['ACTION_STATEMENT']);
+        $canonico = $normalizar('BEGIN
+            SET NEW.creado_por = OLD.creado_por;
+            SET NEW.fecha_creacion = OLD.fecha_creacion;
+            SET NEW.fecha_modificacion = NOW();
+        END');
+        $alta_mysql = $normalizar('BEGIN
+            IF NOT (
+                @textilnet_alta_usuario <=> OLD.id_usuario
+                AND OLD.id_rol = 2 AND NEW.id_rol = 2
+                AND OLD.idCliente IS NULL AND NEW.idCliente IS NOT NULL
+                AND OLD.fecha_modificacion IS NULL
+                AND NEW.id_usuario = OLD.id_usuario
+                AND OLD.creado_por <> OLD.id_usuario AND NEW.creado_por = OLD.id_usuario
+                AND EXISTS (SELECT 1 FROM clientes WHERE idCliente = NEW.idCliente AND creado_por = OLD.id_usuario)
+            ) THEN
+                SET NEW.creado_por = OLD.creado_por;
+            END IF;
+            SET NEW.fecha_creacion = OLD.fecha_creacion;
+            SET NEW.fecha_modificacion = NOW();
+        END');
+        $tabla = $r['EVENT_OBJECT_TABLE'];
+        $alta_usuario = $tabla === 'usuarios' && $cuerpo === $alta_mysql;
+        if ($r['ACTION_TIMING'] !== 'BEFORE' || $r['EVENT_MANIPULATION'] !== 'UPDATE' || (!$alta_usuario && $cuerpo !== $canonico)) {
             throw new RuntimeException('Trigger MySQL sin equivalencia automática: ' . $r['TRIGGER_NAME']);
         }
-        $tabla = $r['EVENT_OBJECT_TABLE'];
+        $creador = $alta_usuario
+            ? "CASE WHEN TRY_CONVERT(int, SESSION_CONTEXT(N'textilnet_alta_usuario')) = d.[id_usuario]
+                AND d.[id_rol] = 2 AND i.[id_rol] = 2 AND d.[idCliente] IS NULL AND i.[idCliente] IS NOT NULL
+                AND d.[fecha_modificacion] IS NULL AND i.[id_usuario] = d.[id_usuario]
+                AND d.[creado_por] <> d.[id_usuario] AND i.[creado_por] = d.[id_usuario]
+                AND EXISTS (SELECT 1 FROM [dbo].[clientes] AS c WHERE c.[idCliente] = i.[idCliente] AND c.[creado_por] = d.[id_usuario])
+                THEN i.[creado_por] ELSE d.[creado_por] END"
+            : 'd.[creado_por]';
         $pk = array_keys($tablas[$tabla]['indices']['PRIMARY']['columnas']);
         $pk_lista = sinc_columnas($pk);
         $juntar = static fn($a, $b) => implode(' AND ', array_map(
@@ -279,7 +309,7 @@ BEGIN
     IF TRIGGER_NESTLEVEL(OBJECT_ID(" . sinc_texto($objeto) . "), 'AFTER', 'DML') > 1 RETURN;
     IF EXISTS (SELECT {$pk_lista} FROM inserted EXCEPT SELECT {$pk_lista} FROM deleted)
         THROW 51003, 'No se puede cambiar la clave de un registro auditado.', 1;
-    UPDATE t SET [creado_por] = d.[creado_por], [fecha_creacion] = d.[fecha_creacion], [fecha_modificacion] = SYSDATETIME()
+    UPDATE t SET [creado_por] = {$creador}, [fecha_creacion] = d.[fecha_creacion], [fecha_modificacion] = SYSDATETIME()
     FROM {$tabla_sql} AS t
     JOIN inserted AS i ON " . $juntar('t', 'i') . '
     JOIN deleted AS d ON ' . $juntar('i', 'd') . ";

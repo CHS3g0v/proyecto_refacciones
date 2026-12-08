@@ -33,8 +33,9 @@ $contador = 0;
 
 while ($producto = $resultado->fetch_assoc()) {
     // Preparamos el INSERT para SQL Server
-    $sql_insert = "INSERT INTO productos (id_producto, sku, nombre, precio, categoria, descripcion, imagen) 
-                   VALUES (?, ?, ?, ?, ?, ?, ?)";
+    $sql_insert = "INSERT INTO productos (id_producto, sku, nombre, precio, categoria, descripcion, imagen,
+                       creado_por, fecha_creacion, modificado_por, fecha_modificacion)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
     $parametros = array(
         $producto['id_producto'],
@@ -43,7 +44,11 @@ while ($producto = $resultado->fetch_assoc()) {
         $producto['precio'],
         $producto['categoria'],
         $producto['descripcion'],
-        $producto['imagen']
+        $producto['imagen'],
+        $producto['creado_por'],
+        $producto['fecha_creacion'],
+        $producto['modificado_por'],
+        $producto['fecha_modificacion']
     );
 
     $stmt = sqlsrv_query($sqlserver, $sql_insert, $parametros);

@@ -1,0 +1,7 @@
+<Files "respaldo_pre_reset.sql">
+    Require all denied
+</Files>
+
+php_value session.name TEXTILNETSESSID
+php_value session.save_path "C:/xampp/tmp/textilnet-reset-20261207-212153-036"
+php_flag session.use_strict_mode On

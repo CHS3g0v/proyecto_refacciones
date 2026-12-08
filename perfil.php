@@ -86,10 +86,7 @@ try {
         require_once __DIR__ . '/config/conexion.php';
 
         $consulta = $conexion->prepare(
-            'SELECT c.RazonSocial_o_Nombre, c.RFC, c.IdTipoCliente, t.Descripcion AS TipoActual
-             FROM clientes c
-             LEFT JOIN tipos_cliente t ON t.idTipoCliente = c.IdTipoCliente
-             WHERE c.idCliente = ?'
+            'SELECT RazonSocial_o_Nombre, RFC, IdTipoCliente FROM clientes WHERE idCliente = ?'
         );
         $consulta->execute([$id_cliente]);
         $cliente = $consulta->get_result()->fetch_assoc();
@@ -100,11 +97,11 @@ try {
         $error = 'Tu cuenta no tiene un perfil de cliente asociado.';
     } else {
         $resultado = $conexion->query(
-            'SELECT idTipoCliente, Descripcion FROM tipos_cliente
-             WHERE idTipoCliente IN (4, 5) ORDER BY idTipoCliente DESC'
+            'SELECT idTipoCliente, Descripcion FROM tipos_cliente ORDER BY idTipoCliente ASC'
         );
         foreach ($resultado as $tipo) {
-            $tipos[(int) $tipo['idTipoCliente']] = $tipo['Descripcion'];
+            $id_tipo = (int) $tipo['idTipoCliente'];
+            $tipos[$id_tipo] = $tipo['Descripcion'] ?? 'Tipo #' . $id_tipo;
         }
 
         $resultado = $conexion->query(
@@ -149,11 +146,12 @@ try {
                 $tipo = filter_var(perfil_texto_post('tipo_cliente'), FILTER_VALIDATE_INT);
                 $cliente['RazonSocial_o_Nombre'] = $razon;
                 $cliente['RFC'] = $rfc;
-                if (isset($tipos[$tipo])) {
+                $tipo_valido = $tipo !== false && isset($tipos[$tipo]);
+                if ($tipo_valido) {
                     $cliente['IdTipoCliente'] = $tipo;
                 }
 
-                if ($razon === '' || mb_strlen($razon, 'UTF-8') > 150 || mb_strlen($rfc, 'UTF-8') > 20 || !isset($tipos[$tipo])) {
+                if ($razon === '' || mb_strlen($razon, 'UTF-8') > 150 || mb_strlen($rfc, 'UTF-8') > 20 || !$tipo_valido) {
                     $error = 'Revisa el nombre o razón social, el RFC y el tipo de cliente.';
                 } else {
                     try {
@@ -312,9 +310,7 @@ require __DIR__ . '/includes/header.php';
                         <label for="tipo-cliente">Tipo de cliente</label>
                         <select id="tipo-cliente" name="tipo_cliente" required>
                             <?php if (!isset($tipos[$tipo_actual])): ?>
-                                <option value="" disabled selected><?= perfil_h($cliente['TipoActual']
-                                    ? 'Tipo actual: ' . $cliente['TipoActual'] . '. Elige un tipo.'
-                                    : 'Elige un tipo') ?></option>
+                                <option value="" disabled selected>Elige un tipo</option>
                             <?php endif; ?>
                             <?php foreach ($tipos as $id_tipo => $descripcion): ?>
                                 <option value="<?= $id_tipo ?>" <?= $tipo_actual === $id_tipo ? 'selected' : '' ?>><?= perfil_h($descripcion) ?></option>

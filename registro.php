@@ -7,6 +7,12 @@ $tipo_mensaje = "";
 $nombres = '';
 $apellidoPaterno = '';
 $apellidoMaterno = '';
+$tipos = [];
+foreach ($conexion->query('SELECT idTipoCliente, Descripcion FROM tipos_cliente ORDER BY idTipoCliente ASC') as $fila) {
+    $id_tipo = (int) $fila['idTipoCliente'];
+    $tipos[$id_tipo] = $fila['Descripcion'] ?? 'Tipo #' . $id_tipo;
+}
+$tipo_cliente = isset($tipos[5]) ? 5 : null;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $nombres = is_string($_POST['nombres'] ?? null) ? preg_replace('/\s+/', ' ', trim($_POST['nombres'])) : '';
@@ -17,9 +23,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $rfc = is_string($_POST['rfc'] ?? null) ? strtoupper(trim($_POST['rfc'])) : '';
     $password = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
     $confirmar_password = is_string($_POST['confirmar_password'] ?? null) ? $_POST['confirmar_password'] : '';
+    if (array_key_exists('tipo_cliente', $_POST)) {
+        $tipo_cliente = filter_var($_POST['tipo_cliente'], FILTER_VALIDATE_INT, FILTER_NULL_ON_FAILURE);
+    }
 
     if ($nombres === '' || $apellidoPaterno === '' || !filter_var($correo, FILTER_VALIDATE_EMAIL) || strlen($password) < 4 || strlen($nombre) > 100 || strlen($correo) > 100 || strlen($rfc) > 20) {
         $mensaje = "Revisa los datos del formulario.";
+        $tipo_mensaje = "error";
+    } elseif ($tipo_cliente === null || !isset($tipos[$tipo_cliente])) {
+        $mensaje = "Selecciona un tipo de cliente del catálogo.";
         $tipo_mensaje = "error";
     } elseif ($password !== $confirmar_password) {
         $mensaje = "Las contraseñas no coinciden. Intenta de nuevo.";
@@ -40,16 +52,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $password_hash = password_hash($password, PASSWORD_BCRYPT);
                 $conexion->begin_transaction();
                 $transaccion_abierta = true;
-                $sql_cliente = $conexion->prepare('INSERT INTO clientes (RazonSocial_o_Nombre, RFC, IdTipoCliente, IdEstatus, Limite_Credito, creado_por) VALUES (?, NULLIF(?, \'\'), 5, 1, 0.00, ?)');
                 $autor = auditoria_primer_administrador($conexion);
-                $sql_cliente->bind_param('ssi', $nombre, $rfc, $autor);
-                $sql_cliente->execute();
-                $sql_cliente->close();
-                $id_cliente_nuevo = $conexion->insert_id;
-                $sql_usuario = $conexion->prepare('INSERT INTO usuarios (nombre, correo, password, id_rol, idCliente, creado_por) VALUES (?, ?, ?, 2, ?, ?)');
-                $sql_usuario->bind_param('sssii', $nombre, $correo, $password_hash, $id_cliente_nuevo, $autor);
-                $sql_usuario->execute();
-                $sql_usuario->close();
+                $conexion->execute_query(
+                    'INSERT INTO usuarios (nombre, correo, password, id_rol, idCliente, creado_por) VALUES (?, ?, ?, 2, NULL, ?)',
+                    [$nombre, $correo, $password_hash, $autor]
+                );
+                $nuevo_id_usuario = (int) $conexion->insert_id;
+                $conexion->execute_query(
+                    "INSERT INTO clientes (RazonSocial_o_Nombre, RFC, IdTipoCliente, IdEstatus, Limite_Credito, creado_por)
+                     VALUES (?, NULLIF(?, ''), ?, 1, 0.00, ?)",
+                    [$nombre, $rfc, $tipo_cliente, $nuevo_id_usuario]
+                );
+                $id_cliente_nuevo = (int) $conexion->insert_id;
+                $conexion->execute_query('SET @textilnet_alta_usuario = ?', [$nuevo_id_usuario]);
+                try {
+                    $conexion->execute_query(
+                        'UPDATE usuarios SET idCliente = ?, creado_por = id_usuario
+                         WHERE id_usuario = ? AND id_rol = 2 AND idCliente IS NULL',
+                        [$id_cliente_nuevo, $nuevo_id_usuario]
+                    );
+                    $cuenta = $conexion->execute_query(
+                        'SELECT id_usuario FROM usuarios WHERE id_usuario = ? AND idCliente = ? AND id_rol = 2 AND creado_por = id_usuario',
+                        [$nuevo_id_usuario, $id_cliente_nuevo]
+                    )->fetch_assoc();
+                    if ($cuenta === null) {
+                        throw new RuntimeException('La cuenta nueva no quedó vinculada con su autor de auditoría.');
+                    }
+                } finally {
+                    $conexion->query('SET @textilnet_alta_usuario = NULL');
+                }
                 $conexion->commit();
                 $transaccion_abierta = false;
                 $mensaje = "Tu cuenta y perfil de cliente han sido creados. Ya puedes iniciar sesión.";
@@ -116,6 +147,20 @@ include 'includes/header.php';
                     <i class="fa-solid fa-user"></i>
                     <input type="text" id="apellido_materno" name="apellido_materno" value="<?= htmlspecialchars($apellidoMaterno, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
                 </div>
+            </div>
+
+            <div class="grupo-input">
+                <label for="tipo-cliente">Tipo de cliente</label>
+                <select id="tipo-cliente" name="tipo_cliente" required>
+                    <?php if ($tipo_cliente === null || !isset($tipos[$tipo_cliente])): ?>
+                        <option value="" disabled selected>Elige un tipo</option>
+                    <?php endif; ?>
+                    <?php foreach ($tipos as $id_tipo => $descripcion): ?>
+                        <option value="<?= $id_tipo ?>" <?= $tipo_cliente === $id_tipo ? 'selected' : '' ?>>
+                            <?= htmlspecialchars($descripcion, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
             </div>
 
             <div class="grupo-input">

@@ -189,6 +189,8 @@ function compra_registrar(mysqli $conexion, array $carrito, int $usuario, int $c
                 [$factura, $total, $metodo, 'SIM-PED-' . $pedido, $usuario]
             );
 
+            // La salida automática pertenece a inventario; el comprador queda en el pedido.
+            $autor_inventario = auditoria_primer_administrador($conexion);
             $ultimo = $conexion->query(
                 'SELECT Id_Movimiento FROM historial_movimientos_inventario ORDER BY Id_Movimiento DESC LIMIT 1 FOR UPDATE'
             )->fetch_row();
@@ -200,7 +202,7 @@ function compra_registrar(mysqli $conexion, array $carrito, int $usuario, int $c
                 $conexion->execute_query(
                     'UPDATE inventario_fisico SET Cantidad_Actual = Cantidad_Actual - ?, modificado_por = ?
                      WHERE Id_Inventario = ? AND Cantidad_Actual >= ?',
-                    [$salida, $usuario, $inventario, $salida]
+                    [$salida, $autor_inventario, $inventario, $salida]
                 );
                 if ($conexion->affected_rows !== 1) {
                     throw new CompraException('El stock cambió durante la compra. Revisa tu carrito e inténtalo de nuevo.');
@@ -208,7 +210,7 @@ function compra_registrar(mysqli $conexion, array $carrito, int $usuario, int $c
                 $conexion->execute_query(
                     'INSERT INTO historial_movimientos_inventario (Id_Movimiento, Id_Pieza, Id_TipoMovimiento, Cantidad, Fecha_Movimiento, Observaciones, creado_por)
                      VALUES (?, ?, 2, ?, NOW(), ?, ?)',
-                    [++$movimiento, $id, $salida, 'Pedido ' . $pedido . ', almacén ' . $almacen, $usuario]
+                    [++$movimiento, $id, $salida, 'Pedido ' . $pedido . ', almacén ' . $almacen, $autor_inventario]
                 );
             }
 

@@ -6,6 +6,7 @@ carrito_exigir_cliente();
 require_once __DIR__ . '/includes/compra.php';
 
 $accion = $_GET['accion'] ?? '';
+$autor = (int) $_SESSION['id_usuario'];
 
 if ($accion === 'actualizar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $csrf = $_SESSION['carrito_csrf'] ?? '';
@@ -22,7 +23,11 @@ if ($accion === 'actualizar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
                 header('Location: carrito.php', true, 303);
                 exit;
             }
-            $item['cantidad'] = $cantidad;
+            $item['creado_por'] ??= $autor;
+            if ((int) $item['cantidad'] !== $cantidad) {
+                $item['cantidad'] = $cantidad;
+                $item['modificado_por'] = $autor;
+            }
         }
         unset($item);
         $_SESSION['carrito'] = $nuevo_carrito;
@@ -53,12 +58,15 @@ if ($accion === 'agregar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
 
+    $item_anterior = $_SESSION['carrito'][$id] ?? null;
     $_SESSION['carrito'][$id] = array(
         'nombre' => $producto['nombre'],
         'sku' => $producto['sku'],
         'precio' => $producto['precio'],
         'imagen' => $producto['imagen'],
-        'cantidad' => $cantidad
+        'cantidad' => $cantidad,
+        'creado_por' => $item_anterior['creado_por'] ?? $autor,
+        'modificado_por' => $item_anterior === null ? null : $autor
     );
 
     header("Location: carrito.php");

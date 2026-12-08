@@ -33,7 +33,7 @@ include 'includes/header.php';
                         <h3 style="font-size: 1.1rem; margin-bottom: 10px;"><?php echo $producto['nombre']; ?></h3>
                         <p style="color: #888; font-size: 0.9rem; margin-bottom: 10px;">Ref: <?php echo $producto['sku']; ?></p>
                         <h4 class="precio" style="color: #d32f2f; font-size: 1.3rem; margin-bottom: 15px;">$<?php echo number_format($producto['precio'], 2); ?> MXN</h4>
-                        <a href="detalle_producto.php?id=<?php echo $producto['id_producto']; ?>" class="btn-pagar" style="background-color: #0033a0; color: white; padding: 8px 15px; text-decoration: none; border-radius: 4px;">Ver Detalles</a>
+                        <a href="detalle_producto.php?id=<?php echo $producto['ID_Producto']; ?>" class="btn-pagar" style="background-color: #0033a0; color: white; padding: 8px 15px; text-decoration: none; border-radius: 4px;">Ver Detalles</a>
                     </div>
                 </div>
                 <?php

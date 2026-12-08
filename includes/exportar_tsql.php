@@ -241,7 +241,7 @@ function sinc_esquema_y_datos(mysqli $db, string $base): array {
     foreach ($foraneas as $tabla => $llaves) {
         foreach ($llaves as $n => $fk) {
             // Dos FK al mismo usuario crean rutas múltiples de cascada en SQL Server.
-            if ($fk['padre'] === 'usuarios' && $fk['referencias'] === ['id_usuario']
+            if ($fk['padre'] === 'usuarios' && $fk['referencias'] === ['ID_Usuario']
                 && in_array($fk['columnas'], [['creado_por'], ['modificado_por']], true)) {
                 $fk['update'] = 'NO ACTION';
             }
@@ -267,13 +267,13 @@ function sinc_esquema_y_datos(mysqli $db, string $base): array {
         END');
         $alta_mysql = $normalizar('BEGIN
             IF NOT (
-                @textilnet_alta_usuario <=> OLD.id_usuario
-                AND OLD.id_rol = 2 AND NEW.id_rol = 2
-                AND OLD.idCliente IS NULL AND NEW.idCliente IS NOT NULL
+                @textilnet_alta_usuario <=> OLD.ID_Usuario
+                AND OLD.ID_Rol = 2 AND NEW.ID_Rol = 2
+                AND OLD.ID_Cliente IS NULL AND NEW.ID_Cliente IS NOT NULL
                 AND OLD.fecha_modificacion IS NULL
-                AND NEW.id_usuario = OLD.id_usuario
-                AND OLD.creado_por <> OLD.id_usuario AND NEW.creado_por = OLD.id_usuario
-                AND EXISTS (SELECT 1 FROM clientes WHERE idCliente = NEW.idCliente AND creado_por = OLD.id_usuario)
+                AND NEW.ID_Usuario = OLD.ID_Usuario
+                AND OLD.creado_por <> OLD.ID_Usuario AND NEW.creado_por = OLD.ID_Usuario
+                AND EXISTS (SELECT 1 FROM clientes WHERE ID_Cliente = NEW.ID_Cliente AND creado_por = OLD.ID_Usuario)
             ) THEN
                 SET NEW.creado_por = OLD.creado_por;
             END IF;
@@ -286,11 +286,11 @@ function sinc_esquema_y_datos(mysqli $db, string $base): array {
             throw new RuntimeException('Trigger MySQL sin equivalencia automática: ' . $r['TRIGGER_NAME']);
         }
         $creador = $alta_usuario
-            ? "CASE WHEN TRY_CONVERT(int, SESSION_CONTEXT(N'textilnet_alta_usuario')) = d.[id_usuario]
-                AND d.[id_rol] = 2 AND i.[id_rol] = 2 AND d.[idCliente] IS NULL AND i.[idCliente] IS NOT NULL
-                AND d.[fecha_modificacion] IS NULL AND i.[id_usuario] = d.[id_usuario]
-                AND d.[creado_por] <> d.[id_usuario] AND i.[creado_por] = d.[id_usuario]
-                AND EXISTS (SELECT 1 FROM [dbo].[clientes] AS c WHERE c.[idCliente] = i.[idCliente] AND c.[creado_por] = d.[id_usuario])
+            ? "CASE WHEN TRY_CONVERT(int, SESSION_CONTEXT(N'textilnet_alta_usuario')) = d.[ID_Usuario]
+                AND d.[ID_Rol] = 2 AND i.[ID_Rol] = 2 AND d.[ID_Cliente] IS NULL AND i.[ID_Cliente] IS NOT NULL
+                AND d.[fecha_modificacion] IS NULL AND i.[ID_Usuario] = d.[ID_Usuario]
+                AND d.[creado_por] <> d.[ID_Usuario] AND i.[creado_por] = d.[ID_Usuario]
+                AND EXISTS (SELECT 1 FROM [dbo].[clientes] AS c WHERE c.[ID_Cliente] = i.[ID_Cliente] AND c.[creado_por] = d.[ID_Usuario])
                 THEN i.[creado_por] ELSE d.[creado_por] END"
             : 'd.[creado_por]';
         $pk = array_keys($tablas[$tabla]['indices']['PRIMARY']['columnas']);

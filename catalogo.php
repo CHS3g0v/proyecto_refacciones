@@ -5,11 +5,11 @@ require_once __DIR__ . '/includes/productos.php';
 
 $categoria = is_string($_GET['cat'] ?? null) ? $_GET['cat'] : null;
 $categoria_actual = $categoria ?? 'Todos los productos';
-$consulta = 'SELECT id_producto, nombre, sku, precio, imagen FROM productos';
+$consulta = 'SELECT ID_Producto, nombre, sku, precio, imagen FROM productos';
 $resultado = $categoria === null ? $conexion->query($consulta)
     : $conexion->execute_query($consulta . ' WHERE categoria = ?', [$categoria]);
 $productos = $resultado->fetch_all(MYSQLI_ASSOC);
-$vinculos = producto_vinculos($conexion, array_column($productos, 'id_producto'));
+$vinculos = producto_vinculos($conexion, array_column($productos, 'ID_Producto'));
 ?>
 
 <div class="contenedor-principal">
@@ -20,7 +20,7 @@ $vinculos = producto_vinculos($conexion, array_column($productos, 'id_producto')
 
     <main class="grid-productos">
         <?php foreach ($productos as $producto): ?>
-            <?php $ficha = producto_ficha($producto, $vinculos[$producto['id_producto']] ?? []); ?>
+            <?php $ficha = producto_ficha($producto, $vinculos[$producto['ID_Producto']] ?? []); ?>
             <div class="producto-card">
                 <div class="producto-imagen">
                     <img src="assets/img/<?= rawurlencode($producto['imagen']) ?>" alt="<?= producto_h($ficha['nombre_limpio']) ?>" style="width: 100%; height: 220px; object-fit: contain; padding: 15px;">
@@ -29,7 +29,7 @@ $vinculos = producto_vinculos($conexion, array_column($productos, 'id_producto')
                     <h3 style="font-size: 1.1rem; margin-bottom: 10px;"><?= producto_h($ficha['nombre_limpio']) ?></h3>
                     <?php require __DIR__ . '/includes/producto_datos.php'; ?>
                     <h4 class="precio" style="color: #d32f2f; font-size: 1.3rem; margin-bottom: 15px;">$<?php echo number_format($producto['precio'], 2); ?> MXN</h4>
-                    <a href="detalle_producto.php?id=<?= (int) $producto['id_producto'] ?>" class="btn-pagar" style="display: block; text-align: center;">Ver Detalles</a>
+                    <a href="detalle_producto.php?id=<?= (int) $producto['ID_Producto'] ?>" class="btn-pagar" style="display: block; text-align: center;">Ver Detalles</a>
                 </div>
             </div>
         <?php endforeach; ?>

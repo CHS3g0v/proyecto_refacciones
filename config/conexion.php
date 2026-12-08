@@ -1,7 +1,7 @@
 <?php
 
 if (PHP_SAPI !== 'cli' && session_status() === PHP_SESSION_NONE) {
-    session_start();
+    require_once __DIR__ . '/../includes/sesion.php';
 }
 
 $servidor = "localhost";
@@ -29,7 +29,7 @@ $conexion = $conexion_mysql;
 
 function auditoria_primer_administrador(mysqli $conexion): int {
     $fila = $conexion->query(
-        'SELECT id_usuario FROM usuarios WHERE id_rol = 1 ORDER BY id_usuario ASC LIMIT 1'
+        'SELECT ID_Usuario FROM usuarios WHERE ID_Rol = 1 ORDER BY ID_Usuario ASC LIMIT 1'
     )->fetch_row();
     if ($fila === null) {
         throw new RuntimeException('No hay una cuenta administrativa para registrar la autoría automática.');
@@ -69,6 +69,31 @@ function sqlserver_error(string $contexto): RuntimeException {
     return new RuntimeException($contexto . ': ' . ($error['message'] ?? 'Error del controlador'));
 }
 
+function sqlserver_consulta_compatible($conexion, string $sql): string {
+    static $esquema_anterior = null;
+    if ($esquema_anterior === null) {
+        $consulta = sqlsrv_query($conexion, "SELECT CASE WHEN COL_LENGTH('dbo.usuarios','ID_Cliente') IS NULL THEN 1 ELSE 0 END");
+        if ($consulta === false) {
+            throw sqlserver_error('No se pudo identificar el esquema de la copia');
+        }
+        $fila = sqlsrv_fetch_array($consulta, SQLSRV_FETCH_NUMERIC);
+        sqlsrv_free_stmt($consulta);
+        $esquema_anterior = (int) ($fila[0] ?? 0) === 1;
+    }
+    if (!$esquema_anterior) {
+        return $sql;
+    }
+    // Lectura de auditoría en la copia de SQL Server generada antes de la migración.
+    $tabla_facturas = str_contains($sql, 'FROM facturas t');
+    return strtr($sql, [
+        '.ID_Bitacora' => '.' . strtolower('ID_Bitacora'),
+        '.ID_Usuario' => '.' . strtolower('ID_Usuario'),
+        '.ID_Cliente' => '.id' . 'Cliente',
+        '.ID_Pedido' => $tabla_facturas ? '.Id' . 'Pedido' : '.' . strtolower('ID_Pedido'),
+        '.ID_Factura' => '.Id' . 'Factura',
+    ]);
+}
+
 // Consultas de lectura que comparten forma de resultado. Los flujos transaccionales conservan mysqli.
 function consulta_portable(string $sql_mysql, array $parametros = [], ?string $sql_sqlsrv = null): array {
     global $motor_activo, $conexion_mysql;
@@ -79,7 +104,8 @@ function consulta_portable(string $sql_mysql, array $parametros = [], ?string $s
         throw new RuntimeException('Configura el motor activo como mysql o sqlsrv.');
     }
 
-    $stmt = sqlsrv_query(sqlserver_conexion(), $sql_sqlsrv ?? $sql_mysql, $parametros);
+    $destino = sqlserver_conexion();
+    $stmt = sqlsrv_query($destino, $sql_sqlsrv ?? sqlserver_consulta_compatible($destino, $sql_mysql), $parametros);
     if ($stmt === false) {
         throw sqlserver_error('No se pudo ejecutar la consulta en SQL Server');
     }

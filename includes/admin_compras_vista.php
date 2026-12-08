@@ -7,7 +7,7 @@ $captura_partidas = $accion_compras === 'emitir_orden' && is_array($_POST['parti
 $captura_partidas = $captura_partidas ?: [[]];
 $formato_importe = static fn($importe): ?string => $importe === null ? null : number_format((float) $importe, 2);
 $cuentas_abiertas = array_filter($compras['cuentas'], static fn($cuenta) =>
-    in_array((int) $cuenta['ID_Estatus'], [ADMIN_COMPRAS_PENDIENTE, ADMIN_COMPRAS_VENCIDA], true)
+    in_array((int) $cuenta['ID_EstatusFinanciero'], [ADMIN_COMPRAS_PENDIENTE, ADMIN_COMPRAS_VENCIDA], true)
     && (float) $cuenta['Saldo_Pendiente'] > 0);
 ?>
 
@@ -38,12 +38,12 @@ $cuentas_abiertas = array_filter($compras['cuentas'], static fn($cuenta) =>
                 <select id="compra-moneda" name="moneda" required>
                     <?php foreach ($compras['monedas'] as $moneda): ?>
                         <?php
-                        $id_moneda = (int) $moneda['Id_Moneda'];
-                        $tasa = $moneda['Valor_Cambio'] ?? ($id_moneda === 1 ? '1.0000' : null);
+                        $ID_Moneda = (int) $moneda['ID_Moneda'];
+                        $tasa = $moneda['Valor_Cambio'] ?? ($ID_Moneda === 1 ? '1.0000' : null);
                         ?>
-                        <option value="<?= $id_moneda ?>" <?= $tasa === null ? 'disabled' : '' ?>
-                            <?= $accion_compras === 'emitir_orden' && compra_entero($_POST['moneda'] ?? null) === $id_moneda ? 'selected' : '' ?>>
-                            <?= ADMIN_COMPRAS_MONEDAS[$id_moneda] ?> · <?= $tasa === null ? 'Sin cotización' : admin_h($tasa) . ' MXN' ?>
+                        <option value="<?= $ID_Moneda ?>" <?= $tasa === null ? 'disabled' : '' ?>
+                            <?= $accion_compras === 'emitir_orden' && compra_entero($_POST['moneda'] ?? null) === $ID_Moneda ? 'selected' : '' ?>>
+                            <?= ADMIN_COMPRAS_MONEDAS[$ID_Moneda] ?> · <?= $tasa === null ? 'Sin cotización' : admin_h($tasa) . ' MXN' ?>
                             <?= $moneda['Fecha_Cambio'] === null ? '' : ' · ' . admin_h($moneda['Fecha_Cambio']) ?>
                         </option>
                     <?php endforeach; ?>
@@ -60,8 +60,8 @@ $cuentas_abiertas = array_filter($compras['cuentas'], static fn($cuenta) =>
                                     <select name="partidas[<?= $indice ?>][pieza]" aria-label="Refacción" required>
                                         <option value="">Selecciona una refacción</option>
                                         <?php foreach ($compras['productos'] as $pieza): ?>
-                                            <option value="<?= (int) $pieza['id_producto'] ?>"
-                                                <?= compra_entero($partida['pieza'] ?? null) === (int) $pieza['id_producto'] ? 'selected' : '' ?>>
+                                            <option value="<?= (int) $pieza['ID_Producto'] ?>"
+                                                <?= compra_entero($partida['pieza'] ?? null) === (int) $pieza['ID_Producto'] ? 'selected' : '' ?>>
                                                 <?= admin_h(trim(($pieza['sku'] ?? '') . ' ' . producto_ficha($pieza)['nombre_limpio'])) ?>
                                             </option>
                                         <?php endforeach; ?>
@@ -125,8 +125,8 @@ $cuentas_abiertas = array_filter($compras['cuentas'], static fn($cuenta) =>
                     <select id="compra-almacen" name="almacen" required>
                         <option value="">Selecciona un almacén</option>
                         <?php foreach ($compras['almacenes'] as $almacen): ?>
-                            <option value="<?= (int) $almacen['Id_Almacen'] ?>"
-                                <?= $accion_compras === 'recibir_orden' && compra_entero($_POST['almacen'] ?? null) === (int) $almacen['Id_Almacen'] ? 'selected' : '' ?>>
+                            <option value="<?= (int) $almacen['ID_Almacen'] ?>"
+                                <?= $accion_compras === 'recibir_orden' && compra_entero($_POST['almacen'] ?? null) === (int) $almacen['ID_Almacen'] ? 'selected' : '' ?>>
                                 <?= admin_h($almacen['Nombre_Almacen']) ?>
                             </option>
                         <?php endforeach; ?>
@@ -145,21 +145,21 @@ $cuentas_abiertas = array_filter($compras['cuentas'], static fn($cuenta) =>
                             <tbody>
                             <?php foreach ($compras['recepcion'] as $partida): ?>
                                 <?php
-                                $id_pieza = (int) $partida['ID_Pieza'];
+                                $ID_Pieza = (int) $partida['ID_Pieza'];
                                 $cantidad = (int) $partida['Cantidad_Solicitada'];
-                                $enviada = $accion_compras === 'recibir_orden' ? ($_POST['recepcion'][$id_pieza] ?? []) : [];
+                                $enviada = $accion_compras === 'recibir_orden' ? ($_POST['recepcion'][$ID_Pieza] ?? []) : [];
                                 ?>
                                 <tr>
                                     <td><?= admin_h(trim(($partida['sku'] ?? '') . ' ' . producto_ficha($partida)['nombre_limpio'])) ?></td>
                                     <td><?= $cantidad ?></td>
-                                    <td><input name="recepcion[<?= $id_pieza ?>][recibida]" type="number" min="0" max="<?= $cantidad ?>"
+                                    <td><input name="recepcion[<?= $ID_Pieza ?>][recibida]" type="number" min="0" max="<?= $cantidad ?>"
                                         aria-label="Recibida y aceptada"
                                         value="<?= admin_h(admin_texto($enviada['recibida'] ?? (string) $cantidad)) ?>" required></td>
-                                    <td><input name="recepcion[<?= $id_pieza ?>][rechazada]" type="number" min="0" max="<?= $cantidad ?>"
+                                    <td><input name="recepcion[<?= $ID_Pieza ?>][rechazada]" type="number" min="0" max="<?= $cantidad ?>"
                                         aria-label="Rechazada" data-cantidad-rechazada
                                         value="<?= admin_h(admin_texto($enviada['rechazada'] ?? '0')) ?>" required></td>
                                     <td>
-                                        <select name="recepcion[<?= $id_pieza ?>][motivo]" aria-label="Motivo del rechazo" data-motivo>
+                                        <select name="recepcion[<?= $ID_Pieza ?>][motivo]" aria-label="Motivo del rechazo" data-motivo>
                                             <option value="">Selecciona un motivo</option>
                                             <?php foreach ($compras['motivos'] as $motivo): ?>
                                                 <option value="<?= (int) $motivo['ID_MotivoRechazo'] ?>"
@@ -186,7 +186,7 @@ $cuentas_abiertas = array_filter($compras['cuentas'], static fn($cuenta) =>
 <section class="tarjeta-formulario admin-seccion" id="tipos-cambio">
     <h2 class="titulo-formulario">Tipos de cambio</h2>
     <?php admin_tabla(['Moneda', 'MXN por unidad', 'Última cotización'], array_map(
-        static fn($m) => [ADMIN_COMPRAS_MONEDAS[$m['Id_Moneda']], $m['Valor_Cambio'], $m['Fecha_Cambio']], $compras['monedas']
+        static fn($m) => [ADMIN_COMPRAS_MONEDAS[$m['ID_Moneda']], $m['Valor_Cambio'], $m['Fecha_Cambio']], $compras['monedas']
     )); ?>
     <form method="post" action="<?= admin_h($url_compras) ?>#tipos-cambio" class="admin-formulario">
         <input type="hidden" name="csrf" value="<?= admin_h($csrf) ?>">
@@ -195,7 +195,7 @@ $cuentas_abiertas = array_filter($compras['cuentas'], static fn($cuenta) =>
             <label for="cambio-moneda">Moneda</label>
             <select id="cambio-moneda" name="moneda" required>
                 <?php foreach ($compras['monedas'] as $moneda): ?>
-                    <option value="<?= (int) $moneda['Id_Moneda'] ?>"><?= ADMIN_COMPRAS_MONEDAS[$moneda['Id_Moneda']] ?></option>
+                    <option value="<?= (int) $moneda['ID_Moneda'] ?>"><?= ADMIN_COMPRAS_MONEDAS[$moneda['ID_Moneda']] ?></option>
                 <?php endforeach; ?>
             </select>
         </div>
@@ -260,7 +260,7 @@ $cuentas_abiertas = array_filter($compras['cuentas'], static fn($cuenta) =>
                 <select id="pago-metodo" name="metodo" required>
                     <option value="">Selecciona un método</option>
                     <?php foreach ($compras['metodos'] as $metodo): ?>
-                        <option value="<?= (int) $metodo['Id_MetodoPago'] ?>"><?= admin_h($metodo['Descripcion']) ?></option>
+                        <option value="<?= (int) $metodo['ID_MetodoPago'] ?>"><?= admin_h($metodo['Descripcion']) ?></option>
                     <?php endforeach; ?>
                 </select>
             </div>

@@ -11,7 +11,7 @@ CÓMO USARLO
 
 ANTES DE CORRERLO (requisitos)
   - `productos` debe tener los productos que agregues tú (lo ideal: 10 o más).
-  - `usuarios` debe tener al menos 1 cliente registrado (id_rol = 2).
+  - `usuarios` debe tener al menos 1 cliente registrado (ID_Rol = 2).
   Este script NO crea usuarios ni productos: usa los que existan para relacionar el resto
   (pedidos, detalles, inventario, compras, servicios...). Si falta alguno, se detiene
   ANTES de tocar nada y te dice qué falta.
@@ -33,13 +33,13 @@ CONEXION = dict(host="localhost", port=3306, user="root", password="",
 
 MODO_PRUEBA = False       # True = prueba (deshace todo) | False = guarda los datos
 SEMILLA = 42              # misma semilla = mismos datos siempre. Pon None para datos distintos cada vez
-ROL_CLIENTE = 2          # usuarios.id_rol: 1 = administrador, 2 = cliente
+ROL_CLIENTE = 2          # usuarios.ID_Rol: 1 = administrador, 2 = cliente
 
 # Cuántos registros crear en las tablas principales (las demás se derivan de estas)
 CANT = {
     "modelos_maquina": 15, "colonias": 30,
     "empleados": 20, "clientes": 20, "proveedores": 12, "ordenes_compra": 25,
-    "pedidos": 30, "ordenesservicio": 25, "historial": 60,
+    "pedidos": 30, "ordenes_servicio": 25, "historial": 60,
 }
 
 # ═════════════════════════════ PREPARACIÓN ═════════════════════════════
@@ -177,44 +177,44 @@ def bloque_catalogos(bd):
     C["paises"] = c("paises", "ID_Pais", ["Nombre_Pais", "Codigo_ISO"],
                     [("México", "MX"), ("Estados Unidos", "US"), ("Alemania", "DE"), ("Italia", "IT"),
                      ("China", "CN"), ("Japón", "JP"), ("España", "ES")])
-    C["tipos_cliente"] = c("tipos_cliente", "idTipoCliente", ["Descripcion"],
+    C["tipos_cliente"] = c("tipos_cliente", "ID_TipoCliente", ["Descripcion"],
                            ["Maquilador", "Taller de confección", "Fábrica textil", "Distribuidor", "Particular"])
     C["estatus_generales"] = c("estatus_generales", "Id_Estatus", ["Descripcion"],
                                ["Activo", "Inactivo", "Suspendido", "Pendiente", "Pagada", "Vencida", "Cancelada", "Recibida"])
     C["condiciones_pago"] = c("condiciones_pago", "ID_Condicion", ["Descripcion", "Dias_Credito"],
                               [("Contado", 0), ("Crédito 15 días", 15), ("Crédito 30 días", 30),
                                ("Crédito 45 días", 45), ("Crédito 60 días", 60)])
-    C["departamentos"] = c("departamentos", "IdDepartamento", ["Nombre_Departamento", "PresupuestoMensual"],
+    C["departamentos"] = c("departamentos", "ID_Departamento", ["Nombre_Departamento", "PresupuestoMensual"],
                            [(d, round(random.uniform(30000, 250000), 2)) for d in PUESTOS])
-    C["turnos"] = c("turnos", "IdTurno", ["Descripcion", "Hora_Entrada", "Hora_Salida"],
+    C["turnos"] = c("turnos", "ID_Turno", ["Descripcion", "Hora_Entrada", "Hora_Salida"],
                     [("Matutino", "07:00:00", "15:00:00"), ("Vespertino", "15:00:00", "23:00:00"),
                      ("Mixto", "09:00:00", "18:00:00"), ("Nocturno", "23:00:00", "07:00:00")])
-    C["impuestos"] = c("impuestos", "IdImpuesto", ["Nombre_Impuesto", "Porcentaje"],
+    C["impuestos"] = c("impuestos", "ID_Impuesto", ["Nombre_Impuesto", "Porcentaje"],
                        [("IVA 16%", 16.00), ("IVA 8% (frontera)", 8.00), ("IVA tasa 0%", 0.00),
                         ("Retención ISR", 10.00), ("Retención IVA", 10.67)])
-    C["marcas_maquinas"] = c("marcas_maquinas", "Id_MarcaMaquina", ["Nombre_Marca"],
+    C["marcas_maquinas"] = c("marcas_maquinas", "ID_MarcaMaquina", ["Nombre_Marca"],
                              ["Picanol", "Itema", "Dornier", "Tsudakoma", "Toyota", "Karl Mayer",
                               "Santoni", "Mayer & Cie", "Jakob Müller", "Juki"])
-    C["tipos_maquinas"] = c("tipos_maquinas", "Id_TipoMaquina", ["Descripcion"],
+    C["tipos_maquinas"] = c("tipos_maquinas", "ID_TipoMaquina", ["Descripcion"],
                             ["Telar de pinzas", "Telar de aire", "Telar de proyectil", "Tejedora circular",
                              "Urdidora", "Máquina de coser industrial", "Overlock", "Bordadora", "Tricotosa"])
-    C["metodos_pago"] = c("metodos_pago", "Id_MetodoPago", ["Descripcion"],
+    C["metodos_pago"] = c("metodos_pago", "ID_MetodoPago", ["Descripcion"],
                           ["Efectivo", "Transferencia SPEI", "Tarjeta de crédito", "Tarjeta de débito",
                            "Cheque", "Depósito bancario"])
-    C["monedas"] = c("monedas", "Id_Moneda", ["Nombre_Moneda", "Simbolo"],
+    C["monedas"] = c("monedas", "ID_Moneda", ["Nombre_Moneda", "Simbolo"],
                      [("Peso mexicano", "$"), ("Dólar estadounidense", "US$"), ("Euro", "€")])
     C["motivos_rechazo"] = c("motivos_rechazo", "ID_MotivoRechazo", ["Descripcion"],
                              ["Pieza dañada", "Cantidad incorrecta", "Pieza equivocada",
                               "Empaque dañado", "Fuera de especificación"])
-    C["paqueterias"] = c("paqueterias", "IdPaqueteria", ["Nombre_Empresa"],
+    C["paqueterias"] = c("paqueterias", "ID_Paqueteria", ["Nombre_Empresa"],
                          ["Estafeta", "DHL Express", "FedEx", "Paquetexpress", "Redpack", "Tres Guerras"])
-    C["estatusenvio"] = c("estatusenvio", "IdEstatusEnvio", ["Descripcion"],
+    C["estatus_envio"] = c("estatus_envio", "ID_EstatusEnvio", ["Descripcion"],
                           ["Preparando", "En tránsito", "En reparto", "Entregado", "Devuelto", "Retrasado"])
-    C["estatusservicio"] = c("estatusservicio", "IdEstatusServicio", ["Descripcion"],
+    C["estatus_servicio"] = c("estatus_servicio", "ID_EstatusServicio", ["Descripcion"],
                              ["Recibido", "En diagnóstico", "En reparación", "Esperando refacción",
                               "Terminado", "Entregado", "Cancelado"])
-    C["tipos_movimiento"] = c("tipos_movimiento_inventario", "Id_TipoMovimiento", ["Descripcion"], list(OBS_MOVIMIENTO))
-    C["tiposservicio"] = c("tiposservicio_tecnico", "IdTipoServicios", ["Descripcion"],
+    C["tipos_movimiento"] = c("tipos_movimiento_inventario", "ID_TipoMovimiento", ["Descripcion"], list(OBS_MOVIMIENTO))
+    C["tiposservicio"] = c("tipos_servicio_tecnico", "ID_TipoServicios", ["Descripcion"],
                            ["Mantenimiento preventivo", "Reparación correctiva", "Instalación y puesta en marcha",
                             "Calibración", "Diagnóstico", "Capacitación de operadores"])
     # Solo dos roles: 1 = Administrador, 2 = Cliente (los ids salen en ese orden)
@@ -225,34 +225,34 @@ def bloque_catalogos(bd):
     # Tipos de cambio: 8 registros semanales por moneda
     if bd.existentes("tipos_cambio") == 0:
         rangos = {"Peso mexicano": (1, 1), "Dólar estadounidense": (17.5, 20.5), "Euro": (19.5, 23.0)}
-        pk = bd.siguiente_id("tipos_cambio", "Id_TipoCambio")
+        pk = bd.siguiente_id("tipos_cambio", "ID_TipoCambio")
         filas = []
         for nombre, id_m in C["monedas"].items():
             lo, hi = rangos.get(nombre, (1, 1))
             for semana in range(8):
                 filas.append((pk + len(filas), id_m, round(random.uniform(lo, hi), 4),
                               (HOY - timedelta(weeks=semana)).date()))
-        bd.insertar("tipos_cambio", ["Id_TipoCambio", "Id_Moneda", "Valor_Cambio", "Fecha_Cambio"], filas)
+        bd.insertar("tipos_cambio", ["ID_TipoCambio", "ID_Moneda", "Valor_Cambio", "Fecha_Cambio"], filas)
     else:
         print(f"  {'tipos_cambio':<34} ya tiene datos, se omite")
 
 
 def bloque_geografia(bd):
     print("\n[2] Geografía y almacenes")
-    C["estados"] = bd.catalogo("estados", "Id_estado", ["Nombre_Estado", "id_pais"],
+    C["estados"] = bd.catalogo("estados", "ID_Estado", ["Nombre_Estado", "ID_Pais"],
                                [(e, C["paises"].get(p)) for e, (p, _) in ESTADOS.items()])
-    C["municipios"] = bd.catalogo("municipios", "Id_municipio", ["Nombre_municipio", "id_Estado"],
+    C["municipios"] = bd.catalogo("municipios", "ID_Municipio", ["Nombre_municipio", "ID_Estado"],
                                   [(m, C["estados"].get(e)) for e, (_, ms) in ESTADOS.items() for m in ms])
     municipios = list(C["municipios"].values())
 
     n = bd.faltan("colonias", "colonias")
     if n:
-        pk = bd.siguiente_id("colonias", "Id_Colonia")
+        pk = bd.siguiente_id("colonias", "ID_Colonia")
         filas = [(pk + i, random.choice(municipios), random.choice(NOMBRES_COLONIA), fake.postcode())
                  for i in range(n)]
-        bd.insertar("colonias", ["Id_Colonia", "Id_Municipio", "Nombre_Colonia", "Codigo_Postal"], filas)
+        bd.insertar("colonias", ["ID_Colonia", "ID_Municipio", "Nombre_Colonia", "Codigo_Postal"], filas)
 
-    C["almacenes"] = bd.catalogo("almacenes", "Id_Almacen", ["Nombre_Almacen", "Id_Municipio"],
+    C["almacenes"] = bd.catalogo("almacenes", "ID_Almacen", ["Nombre_Almacen", "ID_Municipio"],
                                  [(n_, random.choice(municipios)) for n_ in
                                   ["Almacén Central", "Almacén Norte", "Almacén Sur",
                                    "Almacén de Refacciones Pesadas", "Almacén Sucursal Bajío"]])
@@ -260,11 +260,11 @@ def bloque_geografia(bd):
 
 def bloque_personal(bd):
     print("\n[3] Puestos y empleados")
-    C["puestos"] = bd.catalogo("puestos", "IdPuesto", ["NombrePuesto", "IdDepartamento", "SalarioBase"],
+    C["puestos"] = bd.catalogo("puestos", "ID_Puesto", ["NombrePuesto", "ID_Departamento", "SalarioBase"],
                                [(p, C["departamentos"].get(d), s) for d, lst in PUESTOS.items() for p, s in lst])
     n = bd.faltan("empleados", "empleados")
     if n:
-        pk = bd.siguiente_id("empleados", "IdEmpleado")
+        pk = bd.siguiente_id("empleados", "ID_Empleado")
         puestos = list(C["puestos"].items())
         peso_puesto = [4 if "Técnico" in nombre else 1 for nombre, _ in puestos]   # más técnicos
         turnos = list(C["turnos"].values())
@@ -275,15 +275,15 @@ def bloque_personal(bd):
                           fake.curp(), fake.ssn(), id_puesto, random.choice(turnos),
                           eg(pesos(["Activo", "Inactivo"], [90, 10])),
                           fake.date_between(start_date="-8y", end_date="-1m")))
-        bd.insertar("empleados", ["IdEmpleado", "Nombres", "App", "Apm", "RFC", "CURP", "NSS", "IdPuesto",
-                                  "IdTurno", "IdEstatus", "Fecha_Ingreso"], filas)
+        bd.insertar("empleados", ["ID_Empleado", "Nombres", "App", "Apm", "RFC", "CURP", "NSS", "ID_Puesto",
+                                  "ID_Turno", "ID_EstatusEntidad", "Fecha_Ingreso"], filas)
 
 
 def bloque_maquinaria(bd):
     print("\n[4] Modelos de máquina y compatibilidad (usa tus productos)")
     n = bd.faltan("modelos_maquina", "modelos_maquina")
     if n:
-        pk = bd.siguiente_id("modelos_maquina", "Id_ModeloMaquina")
+        pk = bd.siguiente_id("modelos_maquina", "ID_ModeloMaquina")
         marcas, tipos = list(C["marcas_maquinas"].items()), list(C["tipos_maquinas"].values())
         usados, filas = set(), []
         for i in range(n):
@@ -294,17 +294,17 @@ def bloque_maquinaria(bd):
                     usados.add(nombre)
                     break
             filas.append((pk + i, id_marca, random.choice(tipos), nombre, random.randint(2005, 2024)))
-        bd.insertar("modelos_maquina", ["Id_ModeloMaquina", "Id_MarcaMaquina", "Id_TipoMaquina",
+        bd.insertar("modelos_maquina", ["ID_ModeloMaquina", "ID_MarcaMaquina", "ID_TipoMaquina",
                                         "Nombre_Modelo", "anio_Lanzamiento"], filas)
 
     if bd.existentes("compatibilidad_pieza_modelo") == 0:
-        modelos = bd.ids("modelos_maquina", "Id_ModeloMaquina")
+        modelos = bd.ids("modelos_maquina", "ID_ModeloMaquina")
         filas = []
-        for p in bd.ids("productos", "id_producto"):
+        for p in bd.ids("productos", "ID_Producto"):
             if random.random() < 0.85:
                 for m in random.sample(modelos, k=min(random.randint(1, 3), len(modelos))):
                     filas.append((p, m, random.choice(NOTAS_COMPAT)))
-        bd.insertar("compatibilidad_pieza_modelo", ["Id_Pieza", "Id_ModeloMaquina", "Notas_Compatibilidad"], filas)
+        bd.insertar("compatibilidad_pieza_modelo", ["ID_Pieza", "ID_ModeloMaquina", "Notas_Compatibilidad"], filas)
     else:
         print(f"  {'compatibilidad_pieza_modelo':<34} ya tiene datos, se omite")
 
@@ -314,7 +314,7 @@ def bloque_clientes(bd):
     n = bd.faltan("clientes", "clientes")
     if not n:
         return
-    pk = bd.siguiente_id("clientes", "idCliente")
+    pk = bd.siguiente_id("clientes", "ID_Cliente")
     tipos = list(C["tipos_cliente"].values())
     filas = []
     for i in range(n):
@@ -325,14 +325,14 @@ def bloque_clientes(bd):
                       fake.rfc(natural=False), random.choice(tipos),
                       eg(pesos(["Activo", "Suspendido", "Inactivo"], [85, 10, 5])),
                       random.choice([0, 25000, 50000, 100000, 250000, 500000])))
-    bd.insertar("clientes", ["idCliente", "RazonSocial_o_Nombre", "RFC", "IdTipoCliente",
-                             "IdEstatus", "Limite_Credito"], filas)
+    bd.insertar("clientes", ["ID_Cliente", "RazonSocial_o_Nombre", "RFC", "ID_TipoCliente",
+                             "ID_EstatusEntidad", "Limite_Credito"], filas)
     nuevos = list(range(pk, pk + n))
-    colonias = bd.ids("colonias", "Id_Colonia")
+    colonias = bd.ids("colonias", "ID_Colonia")
 
     # Direcciones de facturación (1 por cliente, algunos con 2) y de envío (1 o 2)
-    pf = bd.siguiente_id("direcciones_facturacion", "IdDireccion_Facturacion")
-    pe = bd.siguiente_id("direcciones_envio", "IdDirecciones_Envio")
+    pf = bd.siguiente_id("direcciones_facturacion", "ID_Direccion_Facturacion")
+    pe = bd.siguiente_id("direcciones_envio", "ID_Direcciones_Envio")
     fact, envio = [], []
     for cid in nuevos:
         for _ in range(pesos([1, 2], [75, 25])):
@@ -340,21 +340,21 @@ def bloque_clientes(bd):
         for _ in range(pesos([1, 2], [60, 40])):
             envio.append((pe + len(envio), cid, random.choice(colonias), fake.street_address(),
                           random.choice(DIRECCION_REF)))
-    bd.insertar("direcciones_facturacion", ["IdDireccion_Facturacion", "IdCliente", "IdColonia", "CalleNumero"], fact)
-    bd.insertar("direcciones_envio", ["IdDirecciones_Envio", "IdCliente", "IdColonia", "CalleNumero",
+    bd.insertar("direcciones_facturacion", ["ID_Direccion_Facturacion", "ID_Cliente", "ID_Colonia", "CalleNumero"], fact)
+    bd.insertar("direcciones_envio", ["ID_Direcciones_Envio", "ID_Cliente", "ID_Colonia", "CalleNumero",
                                       "Referencias"], envio)
 
     # Equipos: la marca se toma del modelo para que sean coherentes
-    bd.cur.execute("SELECT Id_ModeloMaquina, Id_MarcaMaquina FROM modelos_maquina")
+    bd.cur.execute("SELECT ID_ModeloMaquina, ID_MarcaMaquina FROM modelos_maquina")
     modelo_marca = dict(bd.cur.fetchall())
     modelos = list(modelo_marca)
-    pq = bd.siguiente_id("equiposcliente", "IdEquipo")
+    pq = bd.siguiente_id("equipos_cliente", "ID_Equipo")
     equipos = []
     for cid in nuevos:
         for _ in range(random.randint(1, 3)):
             m = random.choice(modelos)
             equipos.append((pq + len(equipos), cid, modelo_marca[m], m, fake.bothify("SN-####-????").upper()))
-    bd.insertar("equiposcliente", ["IdEquipo", "IdCliente", "IdMarcaMaquina", "IdModeloMaquina", "NumeroSerie"], equipos)
+    bd.insertar("equipos_cliente", ["ID_Equipo", "ID_Cliente", "ID_MarcaMaquina", "ID_ModeloMaquina", "NumeroSerie"], equipos)
 
 
 def bloque_compras(bd):
@@ -368,7 +368,7 @@ def bloque_compras(bd):
                            "Maquinaria y Repuestos", "Comercializadora"], ["S.A. de C.V.", "S. de R.L. de C.V."]),
                   fake.rfc(natural=False), random.choice(condiciones),
                   eg(pesos(["Activo", "Inactivo"], [90, 10]))) for i in range(n)]
-        bd.insertar("proveedores", ["ID_Proveedor", "Razon_Social", "RFC", "ID_Condicion", "ID_Estatus"], filas)
+        bd.insertar("proveedores", ["ID_Proveedor", "Razon_Social", "RFC", "ID_Condicion", "ID_EstatusEntidad"], filas)
 
     n = bd.faltan("ordenes_compra", "ordenes_compra")
     if not n:
@@ -381,13 +381,13 @@ def bloque_compras(bd):
     peso_moneda = [70] + [15] * (len(monedas) - 1)
     almacenes, metodos = list(C["almacenes"].values()), list(C["metodos_pago"].values())
     motivos = list(C["motivos_rechazo"].values())
-    bd.cur.execute("SELECT id_producto, precio FROM productos")
+    bd.cur.execute("SELECT ID_Producto, precio FROM productos")
     precios = {i: float(p) for i, p in bd.cur.fetchall()}
 
     id_oc = bd.siguiente_id("ordenes_compra", "ID_Orden")
     id_rec = bd.siguiente_id("recepciones_mercancia", "ID_Recepcion")
     id_cxp = bd.siguiente_id("cuentas_por_pagar", "ID_CuentaPagar")
-    id_pago = bd.siguiente_id("pagos_proveedor", "ID_Pago")
+    ID_Pago = bd.siguiente_id("pagos_proveedor", "ID_Pago")
     ordenes, detalles, recepciones, det_rec, cuentas, pagos = [], [], [], [], [], []
 
     for i in range(n):
@@ -423,19 +423,19 @@ def bloque_compras(bd):
                     p1 = round(pagado * random.uniform(0.3, 0.7), 2)
                     partes = [p1, round(pagado - p1, 2)]
                 for monto in partes:
-                    pagos.append((id_pago + len(pagos), cid,
+                    pagos.append((ID_Pago + len(pagos), cid,
                                   tope(emision + timedelta(days=random.randint(1, max(2, dias_credito[prov])))),
                                   monto, random.choice(metodos), f"REF-{random.randint(100000, 999999)}"))
 
     bd.insertar("ordenes_compra", ["ID_Orden", "ID_Proveedor", "Fecha_Emision", "ID_Moneda",
-                                   "ID_Estatus", "Total_Orden"], ordenes)
+                                   "ID_EstatusOC", "Total_Orden"], ordenes)
     bd.insertar("detalle_orden_compra", ["ID_Orden", "ID_Pieza", "Cantidad_Solicitada", "Precio_Unitario"], detalles)
     bd.insertar("recepciones_mercancia", ["ID_Recepcion", "ID_Orden", "Fecha_Recepcion", "ID_Almacen",
                                           "Numero_Remision_Proveedor"], recepciones)
     bd.insertar("detalle_recepcion", ["ID_Recepcion", "ID_Pieza", "Cantidad_Recibida", "Cantidad_Rechazada",
                                       "ID_MotivoRechazo"], det_rec)
     bd.insertar("cuentas_por_pagar", ["ID_CuentaPagar", "ID_Proveedor", "ID_Orden", "Monto_Total",
-                                      "Saldo_Pendiente", "Fecha_Vencimiento", "ID_Estatus"], cuentas)
+                                      "Saldo_Pendiente", "Fecha_Vencimiento", "ID_EstatusFinanciero"], cuentas)
     bd.insertar("pagos_proveedor", ["ID_Pago", "ID_CuentaPagar", "Fecha_Pago", "Monto_Pagado",
                                     "ID_MetodoPago", "Referencia_Pago"], pagos)
 
@@ -445,21 +445,21 @@ def bloque_ventas(bd):
     n = bd.faltan("pedidos", "pedidos")
     if not n:
         return
-    bd.cur.execute("SELECT id_usuario FROM usuarios WHERE id_rol = %s", (ROL_CLIENTE,))
+    bd.cur.execute("SELECT ID_Usuario FROM usuarios WHERE ID_Rol = %s", (ROL_CLIENTE,))
     usuarios = [r[0] for r in bd.cur.fetchall()]
-    bd.cur.execute("SELECT id_producto, precio FROM productos")
+    bd.cur.execute("SELECT ID_Producto, precio FROM productos")
     precios = {i: float(p) for i, p in bd.cur.fetchall()}
-    bd.cur.execute("SELECT IdImpuesto, Porcentaje FROM impuestos")
+    bd.cur.execute("SELECT ID_Impuesto, Porcentaje FROM impuestos")
     pct_impuesto = {i: float(p) for i, p in bd.cur.fetchall()}
     iva16, iva8 = C["impuestos"].get("IVA 16%"), C["impuestos"].get("IVA 8% (frontera)")
-    dir_fact = bd.ids("direcciones_facturacion", "IdDireccion_Facturacion")
+    dir_fact = bd.ids("direcciones_facturacion", "ID_Direccion_Facturacion")
     metodos, paqueterias = list(C["metodos_pago"].values()), list(C["paqueterias"].values())
 
-    id_ped = bd.siguiente_id("pedidos", "id_pedido")
-    id_det = bd.siguiente_id("detalle_pedidos", "id_detalle")
-    id_fac = bd.siguiente_id("facturas", "IdFactura")
-    id_pago = bd.siguiente_id("pagos_cliente", "IdPago")
-    id_guia = bd.siguiente_id("guias_envio", "Id_Guia")
+    id_ped = bd.siguiente_id("pedidos", "ID_Pedido")
+    id_det = bd.siguiente_id("detalle_pedidos", "ID_Detalle")
+    id_fac = bd.siguiente_id("facturas", "ID_Factura")
+    ID_Pago = bd.siguiente_id("pagos_cliente", "ID_Pago")
+    ID_Guia = bd.siguiente_id("guias_envio", "ID_Guia")
     pedidos, detalles, facturas, pagos, guias = [], [], [], [], []
 
     for i in range(n):
@@ -482,43 +482,43 @@ def bloque_ventas(bd):
             facturas.append((fid, pid, imp, f_fact, random.choice(dir_fact), subtotal, eg(estatus)))
             if pagada:
                 monto = round(subtotal * (1 + pct_impuesto.get(imp, 16) / 100), 2)
-                pagos.append((id_pago + len(pagos), fid, tope(f_fact + timedelta(days=random.randint(0, 20))),
+                pagos.append((ID_Pago + len(pagos), fid, tope(f_fact + timedelta(days=random.randint(0, 20))),
                               monto, random.choice(metodos), f"COMP-{fid:05d}.pdf"))
 
         if estado in ("enviado", "entregado"):
             envio = tope(fecha + timedelta(days=random.randint(1, 4))).date()
             estatus_envio = "Entregado" if estado == "entregado" else random.choice(["En tránsito", "En reparto", "Retrasado"])
-            guias.append((id_guia + len(guias), pid, random.choice(paqueterias), fake.numerify("##########"),
+            guias.append((ID_Guia + len(guias), pid, random.choice(paqueterias), fake.numerify("##########"),
                           round(random.uniform(120, 950), 2), envio, envio + timedelta(days=random.randint(2, 7)),
-                          C["estatusenvio"].get(estatus_envio)))
+                          C["estatus_envio"].get(estatus_envio)))
 
-    bd.insertar("pedidos", ["id_pedido", "id_usuario", "total", "fecha", "estado", "cantidad", "subtotal"], pedidos)
-    bd.insertar("detalle_pedidos", ["id_detalle", "id_pedido", "id_producto", "cantidad", "subtotal"], detalles)
-    bd.insertar("facturas", ["IdFactura", "IdPedido", "idImpuesto", "Fecha_Facturacion", "IdDireccion_Facturacion",
-                             "SubTotal", "IdEstatus"], facturas)
-    bd.insertar("pagos_cliente", ["IdPago", "IdFactura", "FeachaPago", "Monto_Pagado", "Id_MetodoPago",
+    bd.insertar("pedidos", ["ID_Pedido", "ID_Usuario", "total", "fecha", "estado", "cantidad", "subtotal"], pedidos)
+    bd.insertar("detalle_pedidos", ["ID_Detalle", "ID_Pedido", "ID_Producto", "cantidad", "subtotal"], detalles)
+    bd.insertar("facturas", ["ID_Factura", "ID_Pedido", "ID_Impuesto", "Fecha_Facturacion", "ID_Direccion_Facturacion",
+                             "SubTotal", "ID_EstatusFinanciero"], facturas)
+    bd.insertar("pagos_cliente", ["ID_Pago", "ID_Factura", "FeachaPago", "Monto_Pagado", "ID_MetodoPago",
                                   "Comprobante"], pagos)
-    bd.insertar("guias_envio", ["Id_Guia", "IdPedido", "IdPaqueteria", "Numero_Rastreo", "Costo_Envio",
-                                "Fecha_Envio", "FechaEntrega_Estimada", "IdEstatusEnvio"], guias)
+    bd.insertar("guias_envio", ["ID_Guia", "ID_Pedido", "ID_Paqueteria", "Numero_Rastreo", "Costo_Envio",
+                                "Fecha_Envio", "FechaEntrega_Estimada", "ID_EstatusEnvio"], guias)
 
 
 def bloque_servicio_tecnico(bd):
     print("\n[8] Servicio técnico")
-    n = bd.faltan("ordenesservicio", "ordenesservicio")
+    n = bd.faltan("ordenes_servicio", "ordenes_servicio")
     if not n:
         return
-    equipos = bd.ids("equiposcliente", "IdEquipo")
+    equipos = bd.ids("equipos_cliente", "ID_Equipo")
     tipos = list(C["tiposservicio"].values())
-    est_serv = C["estatusservicio"]
-    bd.cur.execute("SELECT e.IdEmpleado FROM empleados e JOIN puestos p ON p.IdPuesto = e.IdPuesto "
+    est_serv = C["estatus_servicio"]
+    bd.cur.execute("SELECT e.ID_Empleado FROM empleados e JOIN puestos p ON p.ID_Puesto = e.ID_Puesto "
                    "WHERE p.NombrePuesto LIKE 'Técnico%'")
-    tecnicos = [r[0] for r in bd.cur.fetchall()] or bd.ids("empleados", "IdEmpleado")
-    bd.cur.execute("SELECT id_producto, precio FROM productos")
+    tecnicos = [r[0] for r in bd.cur.fetchall()] or bd.ids("empleados", "ID_Empleado")
+    bd.cur.execute("SELECT ID_Producto, precio FROM productos")
     precios = {i: float(p) for i, p in bd.cur.fetchall()}
 
-    id_os = bd.siguiente_id("ordenesservicio", "IdOrdenServicio")
-    id_uso = bd.siguiente_id("refaccionesusadas_servicio", "IdUsoRefaccion")
-    id_asig = bd.siguiente_id("tecnicosasignados", "IdAsignacion")
+    id_os = bd.siguiente_id("ordenes_servicio", "ID_OrdenServicio")
+    id_uso = bd.siguiente_id("refacciones_usadas_servicio", "ID_UsoRefaccion")
+    id_asig = bd.siguiente_id("tecnicos_asignados", "ID_Asignacion")
     ordenes, usos, asignaciones = [], [], []
     nombres = list(est_serv)
 
@@ -539,40 +539,40 @@ def bloque_servicio_tecnico(bd):
             asignaciones.append((id_asig + len(asignaciones), oid, t,
                                  tope(recepcion + timedelta(hours=random.randint(2, 48))), horas))
 
-    bd.insertar("ordenesservicio", ["IdOrdenServicio", "IdEquipo", "IdTipoServicios", "Fecha_Recepcion",
-                                    "FechaEntrega_Estimada", "IdEstatusServicio", "FallaReportada",
+    bd.insertar("ordenes_servicio", ["ID_OrdenServicio", "ID_Equipo", "ID_TipoServicios", "Fecha_Recepcion",
+                                    "FechaEntrega_Estimada", "ID_EstatusServicio", "FallaReportada",
                                     "Costo_Mano_Obra"], ordenes)
-    bd.insertar("refaccionesusadas_servicio", ["IdUsoRefaccion", "IdOrdenServicio", "IdPieza", "Cantidad",
+    bd.insertar("refacciones_usadas_servicio", ["ID_UsoRefaccion", "ID_OrdenServicio", "ID_Pieza", "Cantidad",
                                                "subtotal"], usos)
-    bd.insertar("tecnicosasignados", ["IdAsignacion", "IdOrdenServicio", "IdEmpleado", "FechaAsignacion",
+    bd.insertar("tecnicos_asignados", ["ID_Asignacion", "ID_OrdenServicio", "ID_Empleado", "FechaAsignacion",
                                       "HorasTrabajadas"], asignaciones)
 
 
 def bloque_inventario(bd):
     print("\n[9] Inventario")
-    productos = bd.ids("productos", "id_producto")
+    productos = bd.ids("productos", "ID_Producto")
     if bd.existentes("inventario_fisico") == 0:
-        pk = bd.siguiente_id("inventario_fisico", "Id_Inventario")
+        pk = bd.siguiente_id("inventario_fisico", "ID_Inventario")
         filas = []
         for alm in C["almacenes"].values():
             for p in random.sample(productos, k=min(15, len(productos))):
                 minimo = random.randint(5, 20)
                 filas.append((pk + len(filas), p, alm, random.randint(0, 120), minimo, minimo * random.randint(4, 8)))
-        bd.insertar("inventario_fisico", ["Id_Inventario", "Id_Pieza", "Id_Almacen", "Cantidad_Actual",
+        bd.insertar("inventario_fisico", ["ID_Inventario", "ID_Pieza", "ID_Almacen", "Cantidad_Actual",
                                           "Stock_Minimo", "Stock_Maximo"], filas)
     else:
         print(f"  {'inventario_fisico':<34} ya tiene datos, se omite")
 
     n = bd.faltan("historial_movientos_inventario", "historial")
     if n:
-        pk = bd.siguiente_id("historial_movientos_inventario", "Id_Movimiento")
+        pk = bd.siguiente_id("historial_movientos_inventario", "ID_Movimiento")
         tipos = list(C["tipos_movimiento"].items())
         filas = []
         for i in range(n):
             nombre, id_tipo = random.choice(tipos)
             filas.append((pk + i, random.choice(productos), id_tipo, random.randint(1, 50), hace(300, 1),
                           random.choice(OBS_MOVIMIENTO.get(nombre, ["Movimiento registrado"]))))
-        bd.insertar("historial_movientos_inventario", ["Id_Movimiento", "Id_Pieza", "Id_TipoMovimiento",
+        bd.insertar("historial_movientos_inventario", ["ID_Movimiento", "ID_Pieza", "ID_TipoMovimiento",
                                                        "Cantidad", "Fecha_Movimiento", "Observaciones"], filas)
 
 
@@ -598,13 +598,13 @@ def verificar_requisitos(bd):
     """Este script usa tus productos y tus clientes registrados; si faltan, no hace nada."""
     bd.cur.execute("SELECT COUNT(*) FROM productos")
     productos = bd.cur.fetchone()[0]
-    bd.cur.execute("SELECT COUNT(*) FROM usuarios WHERE id_rol = %s", (ROL_CLIENTE,))
+    bd.cur.execute("SELECT COUNT(*) FROM usuarios WHERE ID_Rol = %s", (ROL_CLIENTE,))
     clientes_web = bd.cur.fetchone()[0]
     faltan = []
     if productos == 0:
         faltan.append("- La tabla `productos` está vacía: agrega primero tus productos desde tu panel de admin.")
     if clientes_web == 0:
-        faltan.append(f"- No hay ningún usuario cliente (id_rol = {ROL_CLIENTE}) en `usuarios`: "
+        faltan.append(f"- No hay ningún usuario cliente (ID_Rol = {ROL_CLIENTE}) en `usuarios`: "
                       "registra al menos 1 cuenta desde tu página.")
     if faltan:
         print("\nNo se hizo ningún cambio. Antes de correr este script falta:\n" + "\n".join(faltan))

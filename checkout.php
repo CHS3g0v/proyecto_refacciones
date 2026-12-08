@@ -1,20 +1,20 @@
 <?php
-session_start();
+require_once __DIR__ . '/includes/sesion.php';
 
-if (!isset($_SESSION['id_usuario']) || (int) ($_SESSION['id_rol'] ?? 0) !== 2) {
+if (!isset($_SESSION['ID_Usuario']) || (int) ($_SESSION['ID_Rol'] ?? 0) !== 2) {
     header('Location: login.php');
     exit;
 }
 
 require_once __DIR__ . '/includes/compra.php';
 
-$id_usuario = (int) $_SESSION['id_usuario'];
-$id_cliente = (int) ($_SESSION['idCliente'] ?? 0);
+$ID_Usuario = (int) $_SESSION['ID_Usuario'];
+$id_cliente = (int) ($_SESSION['ID_Cliente'] ?? 0);
 $carrito = $_SESSION['carrito'] ?? [];
 $comprobante = null;
 if ($_SERVER['REQUEST_METHOD'] === 'GET' && ($_GET['confirmado'] ?? null) === '1') {
     $ultimo = $_SESSION['checkout_comprobante'] ?? null;
-    if ($ultimo !== null && $ultimo['usuario'] === $id_usuario && $ultimo['cliente'] === $id_cliente) {
+    if ($ultimo !== null && $ultimo['usuario'] === $ID_Usuario && $ultimo['cliente'] === $id_cliente) {
         $comprobante = $ultimo;
     }
 }
@@ -37,15 +37,15 @@ function checkout_opciones(mysqli $conexion, int $cliente): array {
     $direcciones = $conexion->execute_query(
         "SELECT d.tipo, d.id, d.CalleNumero, c.Nombre_Colonia, c.Codigo_Postal, m.Nombre_municipio, e.Nombre_Estado
          FROM (
-             SELECT 'envio' AS tipo, IdDirecciones_Envio AS id, CalleNumero, IdColonia
-             FROM direcciones_envio WHERE IdCliente = ?
+             SELECT 'envio' AS tipo, ID_Direcciones_Envio AS id, CalleNumero, ID_Colonia
+             FROM direcciones_envio WHERE ID_Cliente = ?
              UNION ALL
-             SELECT 'facturacion', IdDireccion_Facturacion, CalleNumero, IdColonia
-             FROM direcciones_facturacion WHERE IdCliente = ?
+             SELECT 'facturacion', ID_Direccion_Facturacion, CalleNumero, ID_Colonia
+             FROM direcciones_facturacion WHERE ID_Cliente = ?
          ) d
-         LEFT JOIN colonias c ON c.Id_Colonia = d.IdColonia
-         LEFT JOIN municipios m ON m.Id_municipio = c.Id_Municipio
-         LEFT JOIN estados e ON e.Id_estado = m.id_Estado
+         LEFT JOIN colonias c ON c.ID_Colonia = d.ID_Colonia
+         LEFT JOIN municipios m ON m.ID_Municipio = c.ID_Municipio
+         LEFT JOIN estados e ON e.ID_Estado = m.ID_Estado
          ORDER BY d.CalleNumero, d.id",
         [$cliente, $cliente]
     );
@@ -57,11 +57,11 @@ function checkout_opciones(mysqli $conexion, int $cliente): array {
         ]);
         $opciones[$direccion['tipo']][(int) $direccion['id']] = implode(', ', $partes);
     }
-    foreach ($conexion->query('SELECT Id_MetodoPago, Descripcion FROM metodos_pago ORDER BY Descripcion') as $metodo) {
-        $opciones['metodo'][(int) $metodo['Id_MetodoPago']] = $metodo['Descripcion'];
+    foreach ($conexion->query('SELECT ID_MetodoPago, Descripcion FROM metodos_pago ORDER BY Descripcion') as $metodo) {
+        $opciones['metodo'][(int) $metodo['ID_MetodoPago']] = $metodo['Descripcion'];
     }
-    foreach ($conexion->query('SELECT IdPaqueteria, Nombre_Empresa FROM paqueterias ORDER BY Nombre_Empresa') as $paqueteria) {
-        $opciones['paqueteria'][(int) $paqueteria['IdPaqueteria']] = $paqueteria['Nombre_Empresa'];
+    foreach ($conexion->query('SELECT ID_Paqueteria, Nombre_Empresa FROM paqueterias ORDER BY Nombre_Empresa') as $paqueteria) {
+        $opciones['paqueteria'][(int) $paqueteria['ID_Paqueteria']] = $paqueteria['Nombre_Empresa'];
     }
     return $opciones;
 }
@@ -76,7 +76,7 @@ if ($comprobante === null) {
 
     try {
         require_once __DIR__ . '/config/conexion.php';
-        if ($id_cliente <= 0 || !compra_cliente_activo($conexion, $id_usuario, $id_cliente) || !isset($_SESSION['nombre'])) {
+        if ($id_cliente <= 0 || !compra_cliente_activo($conexion, $ID_Usuario, $id_cliente) || !isset($_SESSION['nombre'])) {
             throw new CompraException('Tu cuenta necesita un perfil de cliente activo para comprar.');
         }
         if (!compra_perfil_listo($conexion, $id_cliente)) {
@@ -114,10 +114,10 @@ if ($comprobante === null) {
             }
             $huella = is_string($_POST['resumen'] ?? null) ? $_POST['resumen'] : '';
             $resultado = compra_registrar(
-                $conexion, $carrito, $id_usuario, $id_cliente,
+                $conexion, $carrito, $ID_Usuario, $id_cliente,
                 $selecciones['envio'], $selecciones['facturacion'], $selecciones['metodo'], $selecciones['paqueteria'], $huella
             );
-            $_SESSION['checkout_comprobante'] = $resultado + ['usuario' => $id_usuario, 'cliente' => $id_cliente];
+            $_SESSION['checkout_comprobante'] = $resultado + ['usuario' => $ID_Usuario, 'cliente' => $id_cliente];
             unset($_SESSION['carrito'], $_SESSION['checkout_csrf']);
             header('Location: checkout.php?confirmado=1', true, 303);
             exit;

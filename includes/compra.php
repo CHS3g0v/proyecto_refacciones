@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__ . '/inventario.php';
+require_once __DIR__ . '/equipos_adquiridos.php';
 
 const COMPRA_IVA = 16;
 const COMPRA_ID_IMPUESTO = 1;
@@ -34,7 +35,7 @@ function compra_resumen(mysqli $conexion, array $carrito, bool $bloquear = false
     $articulos = [];
     $subtotal = 0;
     $cantidad_total = 0;
-    $sql = 'SELECT nombre, precio FROM productos WHERE id_producto = ?';
+    $sql = 'SELECT nombre, precio FROM productos WHERE ID_Producto = ?';
     if ($bloquear) {
         $sql .= ' LOCK IN SHARE MODE';
     }
@@ -73,8 +74,8 @@ function compra_resumen(mysqli $conexion, array $carrito, bool $bloquear = false
 }
 
 function compra_cliente_activo(mysqli $conexion, int $usuario, int $cliente, bool $bloquear = false): bool {
-    $sql = 'SELECT u.id_usuario FROM usuarios u JOIN clientes c ON c.idCliente = u.idCliente
-            WHERE u.id_usuario = ? AND u.idCliente = ? AND u.id_rol = 2 AND c.IdEstatus = 1';
+    $sql = 'SELECT u.ID_Usuario FROM usuarios u JOIN clientes c ON c.ID_Cliente = u.ID_Cliente
+            WHERE u.ID_Usuario = ? AND u.ID_Cliente = ? AND u.ID_Rol = 2 AND c.ID_EstatusEntidad = 1';
     if ($bloquear) {
         $sql .= ' LOCK IN SHARE MODE';
     }
@@ -83,21 +84,21 @@ function compra_cliente_activo(mysqli $conexion, int $usuario, int $cliente, boo
 
 function compra_perfil_listo(mysqli $conexion, int $cliente): bool {
     $datos = $conexion->execute_query(
-        'SELECT c.RazonSocial_o_Nombre, c.IdTipoCliente,
-                EXISTS (SELECT 1 FROM direcciones_envio d WHERE d.IdCliente = c.idCliente) AS tiene_envio
-         FROM clientes c WHERE c.idCliente = ?',
+        'SELECT c.RazonSocial_o_Nombre, c.ID_TipoCliente,
+                EXISTS (SELECT 1 FROM direcciones_envio d WHERE d.ID_Cliente = c.ID_Cliente) AS tiene_envio
+         FROM clientes c WHERE c.ID_Cliente = ?',
         [$cliente]
     )->fetch_assoc();
 
     return $datos !== null
         && trim($datos['RazonSocial_o_Nombre'] ?? '') !== ''
-        && $datos['IdTipoCliente'] !== null
+        && $datos['ID_TipoCliente'] !== null
         && (int) $datos['tiene_envio'] === 1;
 }
 
 function compra_insertar_factura(mysqli $conexion, int $pedido, int $cliente, ?int $direccion, string $subtotal, int $usuario): int {
     $conexion->execute_query(
-        'INSERT INTO facturas (IdPedido, idCliente, idImpuesto, Fecha_Facturacion, IdDireccion_Facturacion, SubTotal, IdEstatus, creado_por)
+        'INSERT INTO facturas (ID_Pedido, ID_Cliente, ID_Impuesto, Fecha_Facturacion, ID_Direccion_Facturacion, SubTotal, ID_EstatusFinanciero, creado_por)
          VALUES (?, ?, ?, NOW(), ?, ?, 5, ?)',
         [$pedido, $cliente, COMPRA_ID_IMPUESTO, $direccion, $subtotal, $usuario]
     );
@@ -108,7 +109,7 @@ function compra_registrar(mysqli $conexion, array $carrito, int $usuario, int $c
     int $direccion_envio, ?int $direccion_factura, int $metodo, int $paqueteria, string $huella): array
 {
     $direccion_factura = $direccion_factura ?: null;
-    // Id_Movimiento es una PK manual. El bloqueo se mantiene hasta confirmar o revertir los folios usados.
+    // ID_Movimiento es una PK manual. El bloqueo se mantiene hasta confirmar o revertir los folios usados.
     if (!inventario_bloquear_folios($conexion)) {
         throw new CompraException('El inventario está ocupado. Intenta confirmar la compra de nuevo.');
     }
@@ -124,7 +125,7 @@ function compra_registrar(mysqli $conexion, array $carrito, int $usuario, int $c
             }
             if ($direccion_factura !== null) {
                 $datos = $conexion->execute_query(
-                    'SELECT RFC FROM clientes WHERE idCliente = ? LOCK IN SHARE MODE',
+                    'SELECT RFC FROM clientes WHERE ID_Cliente = ? LOCK IN SHARE MODE',
                     [$cliente]
                 )->fetch_assoc();
                 $rfc = mb_strtoupper(trim($datos['RFC'] ?? ''), 'UTF-8');
@@ -134,7 +135,7 @@ function compra_registrar(mysqli $conexion, array $carrito, int $usuario, int $c
                 }
             }
             $impuesto = $conexion->execute_query(
-                'SELECT Porcentaje FROM impuestos WHERE IdImpuesto = ? LOCK IN SHARE MODE',
+                'SELECT Porcentaje FROM impuestos WHERE ID_Impuesto = ? LOCK IN SHARE MODE',
                 [COMPRA_ID_IMPUESTO]
             )->fetch_assoc();
             if ($impuesto === null || (float) $impuesto['Porcentaje'] !== (float) COMPRA_IVA) {
@@ -149,14 +150,14 @@ function compra_registrar(mysqli $conexion, array $carrito, int $usuario, int $c
             foreach ($resumen['articulos'] as $id => $articulo) {
                 $faltan = $articulo['cantidad'];
                 $existencias = $conexion->execute_query(
-                    'SELECT Id_Inventario, Id_Almacen, Cantidad_Actual FROM inventario_fisico
-                     WHERE Id_Pieza = ? AND Id_Almacen IS NOT NULL AND Cantidad_Actual > 0
-                     ORDER BY Id_Almacen, Id_Inventario FOR UPDATE',
+                    'SELECT ID_Inventario, ID_Almacen, Cantidad_Actual FROM inventario_fisico
+                     WHERE ID_Pieza = ? AND ID_Almacen IS NOT NULL AND Cantidad_Actual > 0
+                     ORDER BY ID_Almacen, ID_Inventario FOR UPDATE',
                     [$id]
                 );
                 foreach ($existencias as $fila) {
                     $salida = min($faltan, (int) $fila['Cantidad_Actual']);
-                    $salidas[] = [$id, (int) $fila['Id_Inventario'], (int) $fila['Id_Almacen'], $salida];
+                    $salidas[] = [$id, (int) $fila['ID_Inventario'], (int) $fila['ID_Almacen'], $salida];
                     $faltan -= $salida;
                     if ($faltan === 0) {
                         break;
@@ -172,27 +173,28 @@ function compra_registrar(mysqli $conexion, array $carrito, int $usuario, int $c
             $total = compra_decimal($resumen['total']);
             // Estatus verificados: pedido 2 Pagado, factura 5 Pagada, guía 1 Preparando, impuesto 1 IVA 16%.
             $conexion->execute_query(
-                'INSERT INTO pedidos (id_usuario, idCliente, subtotal, total, cantidad, id_estatus_pedido, creado_por)
+                'INSERT INTO pedidos (ID_Usuario, ID_Cliente, subtotal, total, cantidad, ID_EstatusPedido, creado_por)
                  VALUES (?, ?, ?, ?, ?, 2, ?)',
                 [$usuario, $cliente, $subtotal, $total, $resumen['cantidad'], $usuario]
             );
             $pedido = (int) $conexion->insert_id;
             foreach ($resumen['articulos'] as $id => $articulo) {
                 $conexion->execute_query(
-                    'INSERT INTO detalle_pedidos (id_pedido, id_producto, cantidad, precio_unitario, subtotal, creado_por) VALUES (?, ?, ?, ?, ?, ?)',
+                    'INSERT INTO detalle_pedidos (ID_Pedido, ID_Producto, cantidad, precio_unitario, subtotal, creado_por) VALUES (?, ?, ?, ?, ?, ?)',
                     [$pedido, $id, $articulo['cantidad'], compra_decimal($articulo['precio']), compra_decimal($articulo['subtotal']), $usuario]
                 );
             }
+            equipos_registrar_compra($conexion, $pedido);
 
             $factura = compra_insertar_factura($conexion, $pedido, $cliente, $direccion_factura, $subtotal, $usuario);
             $conexion->execute_query(
-                'INSERT INTO guias_envio (IdPedido, idCliente, IdDirecciones_Envio, IdPaqueteria, Costo_Envio, IdEstatusEnvio, creado_por)
+                'INSERT INTO guias_envio (ID_Pedido, ID_Cliente, ID_Direcciones_Envio, ID_Paqueteria, Costo_Envio, ID_EstatusEnvio, creado_por)
                  VALUES (?, ?, ?, ?, ?, 1, ?)',
                 [$pedido, $cliente, $direccion_envio, $paqueteria, compra_decimal($resumen['envio']), $usuario]
             );
             $guia = (int) $conexion->insert_id;
             $conexion->execute_query(
-                'INSERT INTO pagos_cliente (IdFactura, FechaPago, Monto_Pagado, Id_MetodoPago, Comprobante, creado_por)
+                'INSERT INTO pagos_cliente (ID_Factura, FechaPago, Monto_Pagado, ID_MetodoPago, Comprobante, creado_por)
                  VALUES (?, NOW(), ?, ?, ?, ?)',
                 [$factura, $total, $metodo, 'SIM-PED-' . $pedido, $usuario]
             );
@@ -200,7 +202,7 @@ function compra_registrar(mysqli $conexion, array $carrito, int $usuario, int $c
             // La salida automática pertenece a inventario; el comprador queda en el pedido.
             $autor_inventario = auditoria_primer_administrador($conexion);
             $ultimo = $conexion->query(
-                'SELECT Id_Movimiento FROM historial_movimientos_inventario ORDER BY Id_Movimiento DESC LIMIT 1 FOR UPDATE'
+                'SELECT ID_Movimiento FROM historial_movimientos_inventario ORDER BY ID_Movimiento DESC LIMIT 1 FOR UPDATE'
             )->fetch_row();
             $movimiento = (int) ($ultimo[0] ?? 0);
             if ($movimiento > COMPRA_CANTIDAD_MAXIMA - count($salidas)) {
@@ -209,14 +211,14 @@ function compra_registrar(mysqli $conexion, array $carrito, int $usuario, int $c
             foreach ($salidas as [$id, $inventario, $almacen, $salida]) {
                 $conexion->execute_query(
                     'UPDATE inventario_fisico SET Cantidad_Actual = Cantidad_Actual - ?, modificado_por = ?
-                     WHERE Id_Inventario = ? AND Cantidad_Actual >= ?',
+                     WHERE ID_Inventario = ? AND Cantidad_Actual >= ?',
                     [$salida, $autor_inventario, $inventario, $salida]
                 );
                 if ($conexion->affected_rows !== 1) {
                     throw new CompraException('El stock cambió durante la compra. Revisa tu carrito e inténtalo de nuevo.');
                 }
                 $conexion->execute_query(
-                    'INSERT INTO historial_movimientos_inventario (Id_Movimiento, Id_Pieza, Id_TipoMovimiento, Cantidad, Fecha_Movimiento, Observaciones, creado_por)
+                    'INSERT INTO historial_movimientos_inventario (ID_Movimiento, ID_Pieza, ID_TipoMovimiento, Cantidad, Fecha_Movimiento, Observaciones, creado_por)
                      VALUES (?, ?, 2, ?, NOW(), ?, ?)',
                     [++$movimiento, $id, $salida, 'Pedido ' . $pedido . ', almacén ' . $almacen, $autor_inventario]
                 );

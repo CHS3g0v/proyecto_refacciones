@@ -2,18 +2,18 @@
 require_once __DIR__ . '/config/conexion.php';
 require_once __DIR__ . '/includes/productos.php';
 
-$id_producto = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT);
-$producto = $id_producto > 0
+$ID_Producto = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT);
+$producto = $ID_Producto > 0
     ? $conexion->execute_query(
-        'SELECT id_producto, nombre, sku, precio, categoria, descripcion, imagen FROM productos WHERE id_producto = ?',
-        [$id_producto]
+        'SELECT ID_Producto, nombre, sku, precio, categoria, descripcion, imagen FROM productos WHERE ID_Producto = ?',
+        [$ID_Producto]
     )->fetch_assoc()
     : null;
 if ($producto === null) {
     http_response_code(404);
 } else {
-    $vinculos = producto_vinculos($conexion, [$id_producto]);
-    $ficha = producto_ficha($producto, $vinculos[$id_producto] ?? []);
+    $vinculos = producto_vinculos($conexion, [$ID_Producto]);
+    $ficha = producto_ficha($producto, $vinculos[$ID_Producto] ?? []);
 }
 include 'includes/header.php';
 ?>
@@ -50,7 +50,7 @@ include 'includes/header.php';
                         <label for="cantidad">Cantidad:</label>
                         <input type="number" id="cantidad" name="cantidad" value="1" min="1" class="input-cantidad">
                     </div>
-                    <input type="hidden" name="id_producto" value="<?= $id_producto ?>">
+                    <input type="hidden" name="ID_Producto" value="<?= $ID_Producto ?>">
 
                     <button type="submit" class="btn-agregar-carrito">
                         <i class="fa-solid fa-cart-plus"></i> Agregar al Carrito

@@ -3,8 +3,8 @@ include 'includes/header.php';
 require_once __DIR__ . '/config/conexion.php';
 require_once __DIR__ . '/includes/productos.php';
 
-$productos = $conexion->query('SELECT id_producto, nombre, sku, precio, imagen FROM productos LIMIT 4')->fetch_all(MYSQLI_ASSOC);
-$vinculos = producto_vinculos($conexion, array_column($productos, 'id_producto'));
+$productos = $conexion->query('SELECT ID_Producto, nombre, sku, precio, imagen FROM productos LIMIT 4')->fetch_all(MYSQLI_ASSOC);
+$vinculos = producto_vinculos($conexion, array_column($productos, 'ID_Producto'));
 ?>
 
 <div class="contenedor-principal fondo-blanco">
@@ -26,7 +26,7 @@ $vinculos = producto_vinculos($conexion, array_column($productos, 'id_producto')
 
     <main class="grid-productos">
         <?php foreach ($productos as $producto): ?>
-            <?php $ficha = producto_ficha($producto, $vinculos[$producto['id_producto']] ?? []); ?>
+            <?php $ficha = producto_ficha($producto, $vinculos[$producto['ID_Producto']] ?? []); ?>
             <div class="producto-card">
                 <div class="producto-imagen">
                     <img src="assets/img/<?= rawurlencode($producto['imagen']) ?>" alt="<?= producto_h($ficha['nombre_limpio']) ?>" style="width: 100%; height: 220px; object-fit: contain; padding: 15px;">
@@ -35,7 +35,7 @@ $vinculos = producto_vinculos($conexion, array_column($productos, 'id_producto')
                     <h3><?= producto_h($ficha['nombre_limpio']) ?></h3>
                     <?php require __DIR__ . '/includes/producto_datos.php'; ?>
                     <h4 class="precio">$<?php echo number_format($producto['precio'], 2); ?> MXN</h4>
-                    <a href="detalle_producto.php?id=<?= (int) $producto['id_producto'] ?>" class="btn-pagar btn-block">Ver Detalles</a>
+                    <a href="detalle_producto.php?id=<?= (int) $producto['ID_Producto'] ?>" class="btn-pagar btn-block">Ver Detalles</a>
                 </div>
             </div>
         <?php endforeach; ?>

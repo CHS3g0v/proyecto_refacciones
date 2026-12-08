@@ -36,16 +36,16 @@ function producto_vinculos(mysqli $db, array $ids): array {
     }
     $marcadores = implode(', ', array_fill(0, count($ids), '?'));
     $filas = $db->execute_query(
-        "SELECT c.Id_Pieza, b.Nombre_Marca, m.Nombre_Modelo, m.anio_Lanzamiento FROM compatibilidad_pieza_modelo c
-         JOIN modelos_maquina m ON m.Id_ModeloMaquina = c.Id_ModeloMaquina
-         LEFT JOIN marcas_maquinas b ON b.Id_MarcaMaquina = m.Id_MarcaMaquina
-         WHERE c.Id_Pieza IN ($marcadores)
-         ORDER BY b.Nombre_Marca, m.Nombre_Modelo, m.Id_ModeloMaquina",
+        "SELECT c.ID_Pieza, b.Nombre_Marca, m.Nombre_Modelo, m.anio_Lanzamiento FROM compatibilidad_pieza_modelo c
+         JOIN modelos_maquina m ON m.ID_ModeloMaquina = c.ID_ModeloMaquina
+         LEFT JOIN marcas_maquinas b ON b.ID_MarcaMaquina = m.ID_MarcaMaquina
+         WHERE c.ID_Pieza IN ($marcadores)
+         ORDER BY b.Nombre_Marca, m.Nombre_Modelo, m.ID_ModeloMaquina",
         $ids
     );
     $por_producto = [];
     foreach ($filas as $fila) {
-        $por_producto[(int) $fila['Id_Pieza']][] = $fila;
+        $por_producto[(int) $fila['ID_Pieza']][] = $fila;
     }
     return $por_producto;
 }

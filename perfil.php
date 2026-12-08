@@ -1,7 +1,7 @@
 <?php
-session_start();
+require_once __DIR__ . '/includes/sesion.php';
 
-if ((int) ($_SESSION['id_rol'] ?? 0) !== 2 || !isset($_SESSION['id_usuario'], $_SESSION['nombre'])) {
+if ((int) ($_SESSION['ID_Rol'] ?? 0) !== 2 || !isset($_SESSION['ID_Usuario'], $_SESSION['nombre'])) {
     header('Location: login.php');
     exit;
 }
@@ -24,16 +24,16 @@ function perfil_eliminar_direccion(mysqli $db, string $tipo, int $id_direccion, 
         'envio' => [
             'SELECT EXISTS (
                 SELECT 1 FROM guias_envio g
-                WHERE g.IdDirecciones_Envio = d.IdDirecciones_Envio AND g.idCliente = d.IdCliente
-             ) FROM direcciones_envio d WHERE d.IdDirecciones_Envio = ? AND d.IdCliente = ?',
-            'DELETE FROM direcciones_envio WHERE IdDirecciones_Envio = ? AND IdCliente = ?',
+                WHERE g.ID_Direcciones_Envio = d.ID_Direcciones_Envio AND g.ID_Cliente = d.ID_Cliente
+             ) FROM direcciones_envio d WHERE d.ID_Direcciones_Envio = ? AND d.ID_Cliente = ?',
+            'DELETE FROM direcciones_envio WHERE ID_Direcciones_Envio = ? AND ID_Cliente = ?',
         ],
         'facturacion' => [
             'SELECT EXISTS (
                 SELECT 1 FROM facturas f
-                WHERE f.IdDireccion_Facturacion = d.IdDireccion_Facturacion AND f.idCliente = d.IdCliente
-             ) FROM direcciones_facturacion d WHERE d.IdDireccion_Facturacion = ? AND d.IdCliente = ?',
-            'DELETE FROM direcciones_facturacion WHERE IdDireccion_Facturacion = ? AND IdCliente = ?',
+                WHERE f.ID_Direccion_Facturacion = d.ID_Direccion_Facturacion AND f.ID_Cliente = d.ID_Cliente
+             ) FROM direcciones_facturacion d WHERE d.ID_Direccion_Facturacion = ? AND d.ID_Cliente = ?',
+            'DELETE FROM direcciones_facturacion WHERE ID_Direccion_Facturacion = ? AND ID_Cliente = ?',
         ],
     };
 
@@ -63,8 +63,8 @@ function perfil_eliminar_direccion(mysqli $db, string $tipo, int $id_direccion, 
     }
 }
 
-$id_cliente = (int) ($_SESSION['idCliente'] ?? 0);
-$autor = (int) $_SESSION['id_usuario'];
+$id_cliente = (int) ($_SESSION['ID_Cliente'] ?? 0);
+$autor = (int) $_SESSION['ID_Usuario'];
 $mensaje = $_SESSION['perfil_confirmacion'] ?? '';
 unset($_SESSION['perfil_confirmacion']);
 $aviso_compra = $_SESSION['perfil_aviso_compra'] ?? false;
@@ -80,7 +80,8 @@ $catalogo_direcciones = [];
 $direcciones = ['envio' => [], 'facturacion' => []];
 $direccion_capturada = [];
 $pedidos = [];
-$equipos = $servicios = $modelos_equipo = $captura_equipo = [];
+$equipos = $servicios = [];
+$compra_elegible = false;
 $_SESSION['perfil_csrf'] ??= bin2hex(random_bytes(32));
 $csrf = $_SESSION['perfil_csrf'];
 
@@ -89,7 +90,7 @@ try {
         require_once __DIR__ . '/config/conexion.php';
 
         $consulta = $conexion->prepare(
-            'SELECT RazonSocial_o_Nombre, RFC, IdTipoCliente FROM clientes WHERE idCliente = ?'
+            'SELECT RazonSocial_o_Nombre, RFC, ID_TipoCliente FROM clientes WHERE ID_Cliente = ?'
         );
         $consulta->execute([$id_cliente]);
         $cliente = $consulta->get_result()->fetch_assoc();
@@ -100,34 +101,34 @@ try {
         $error = 'Tu cuenta no tiene un perfil de cliente asociado.';
     } else {
         $resultado = $conexion->query(
-            'SELECT idTipoCliente, Descripcion FROM tipos_cliente ORDER BY idTipoCliente ASC'
+            'SELECT ID_TipoCliente, Descripcion FROM tipos_cliente ORDER BY ID_TipoCliente ASC'
         );
         foreach ($resultado as $tipo) {
-            $id_tipo = (int) $tipo['idTipoCliente'];
+            $id_tipo = (int) $tipo['ID_TipoCliente'];
             $tipos[$id_tipo] = $tipo['Descripcion'] ?? 'Tipo #' . $id_tipo;
         }
 
         $resultado = $conexion->query(
-            'SELECT c.Id_Colonia, c.Nombre_Colonia, c.Codigo_Postal, m.Nombre_municipio,
+            'SELECT c.ID_Colonia, c.Nombre_Colonia, c.Codigo_Postal, m.Nombre_municipio,
                     e.Nombre_Estado, p.Nombre_Pais
              FROM colonias c
-             LEFT JOIN municipios m ON m.Id_municipio = c.Id_Municipio
-             LEFT JOIN estados e ON e.Id_estado = m.id_Estado
-             LEFT JOIN paises p ON p.ID_Pais = e.id_pais
+             LEFT JOIN municipios m ON m.ID_Municipio = c.ID_Municipio
+             LEFT JOIN estados e ON e.ID_Estado = m.ID_Estado
+             LEFT JOIN paises p ON p.ID_Pais = e.ID_Pais
              ORDER BY p.Nombre_Pais, e.Nombre_Estado, m.Nombre_municipio, c.Nombre_Colonia, c.Codigo_Postal'
         );
         foreach ($resultado as $colonia) {
             $partes = [
-                $colonia['Nombre_Colonia'] ?: 'Colonia ' . $colonia['Id_Colonia'],
+                $colonia['Nombre_Colonia'] ?: 'Colonia ' . $colonia['ID_Colonia'],
                 $colonia['Nombre_municipio'],
                 $colonia['Nombre_Estado'],
                 $colonia['Nombre_Pais'],
                 $colonia['Codigo_Postal'] !== null && $colonia['Codigo_Postal'] !== ''
                     ? 'C.P. ' . $colonia['Codigo_Postal'] : null,
             ];
-            $colonias[(int) $colonia['Id_Colonia']] = implode(', ', array_filter($partes));
+            $colonias[(int) $colonia['ID_Colonia']] = implode(', ', array_filter($partes));
             $catalogo_direcciones[] = [
-                'id' => (int) $colonia['Id_Colonia'],
+                'id' => (int) $colonia['ID_Colonia'],
                 'pais' => $colonia['Nombre_Pais'] ?: 'País sin registrar',
                 'estado' => $colonia['Nombre_Estado'] ?: 'Estado sin registrar',
                 'municipio' => $colonia['Nombre_municipio'] ?: 'Municipio sin registrar',
@@ -143,21 +144,6 @@ try {
             if (!hash_equals($csrf, perfil_texto_post('csrf'))) {
                 http_response_code(403);
                 $error = 'El formulario ya no es válido. Recarga la página e inténtalo de nuevo.';
-            } elseif ($accion === 'registrar_equipo') {
-                $marca = compra_entero($_POST['marca_equipo'] ?? null);
-                $modelo = compra_entero($_POST['modelo_equipo'] ?? null);
-                $serie = perfil_texto_post('numero_serie');
-                $captura_equipo = ['marca' => $marca, 'modelo' => $modelo, 'serie' => $serie];
-                try {
-                    servicio_transaccion($conexion, static fn() => servicio_registrar_equipo(
-                        $conexion, $id_cliente, $marca, $modelo, $serie, $autor
-                    ));
-                    $_SESSION['perfil_confirmacion'] = 'Equipo registrado.';
-                    header('Location: perfil.php#mis-equipos', true, 303);
-                    exit;
-                } catch (CompraException $e) {
-                    $error = $e->getMessage();
-                }
             } elseif ($accion === 'fiscales') {
                 $razon = perfil_texto_post('razon_social');
                 $rfc = mb_strtoupper(perfil_texto_post('rfc'), 'UTF-8');
@@ -166,7 +152,7 @@ try {
                 $cliente['RFC'] = $rfc;
                 $tipo_valido = $tipo !== false && isset($tipos[$tipo]);
                 if ($tipo_valido) {
-                    $cliente['IdTipoCliente'] = $tipo;
+                    $cliente['ID_TipoCliente'] = $tipo;
                 }
 
                 if ($razon === '' || mb_strlen($razon, 'UTF-8') > 150 || mb_strlen($rfc, 'UTF-8') > 20 || !$tipo_valido) {
@@ -174,8 +160,8 @@ try {
                 } else {
                     try {
                         $consulta = $conexion->prepare(
-                            'UPDATE clientes SET RazonSocial_o_Nombre = ?, RFC = ?, IdTipoCliente = ?, modificado_por = ?
-                             WHERE idCliente = ?'
+                            'UPDATE clientes SET RazonSocial_o_Nombre = ?, RFC = ?, ID_TipoCliente = ?, modificado_por = ?
+                             WHERE ID_Cliente = ?'
                         );
                         $consulta->execute([$razon, $rfc === '' ? null : $rfc, $tipo, $autor, $id_cliente]);
                         $consulta->close();
@@ -216,13 +202,13 @@ try {
                 } else {
                     if ($accion === 'envio') {
                         $consulta = $conexion->prepare(
-                            'INSERT INTO direcciones_envio (IdCliente, IdColonia, CalleNumero, Referencias, creado_por)
+                            'INSERT INTO direcciones_envio (ID_Cliente, ID_Colonia, CalleNumero, Referencias, creado_por)
                              VALUES (?, ?, ?, ?, ?)'
                         );
                         $consulta->execute([$id_cliente, $colonia, $calle, $referencias === '' ? null : $referencias, $autor]);
                     } else {
                         $consulta = $conexion->prepare(
-                            'INSERT INTO direcciones_facturacion (IdCliente, IdColonia, CalleNumero, creado_por) VALUES (?, ?, ?, ?)'
+                            'INSERT INTO direcciones_facturacion (ID_Cliente, ID_Colonia, CalleNumero, creado_por) VALUES (?, ?, ?, ?)'
                         );
                         $consulta->execute([$id_cliente, $colonia, $calle, $autor]);
                     }
@@ -248,11 +234,11 @@ try {
         }
 
         $consulta = $conexion->prepare(
-            "SELECT 'envio' AS tipo, IdDirecciones_Envio AS id_direccion, IdColonia, CalleNumero, Referencias
-             FROM direcciones_envio WHERE IdCliente = ?
+            "SELECT 'envio' AS tipo, ID_Direcciones_Envio AS id_direccion, ID_Colonia, CalleNumero, Referencias
+             FROM direcciones_envio WHERE ID_Cliente = ?
              UNION ALL
-             SELECT 'facturacion', IdDireccion_Facturacion, IdColonia, CalleNumero, NULL
-             FROM direcciones_facturacion WHERE IdCliente = ?
+             SELECT 'facturacion', ID_Direccion_Facturacion, ID_Colonia, CalleNumero, NULL
+             FROM direcciones_facturacion WHERE ID_Cliente = ?
              ORDER BY id_direccion DESC"
         );
         $consulta->execute([$id_cliente, $id_cliente]);
@@ -262,17 +248,19 @@ try {
         $consulta->close();
 
         $pedidos = $conexion->execute_query(
-            'SELECT p.id_pedido, p.fecha, p.total, f.IdFactura, i.Nombre_Impuesto
+            'SELECT p.ID_Pedido, p.fecha, p.total, f.ID_Factura, i.Nombre_Impuesto
              FROM pedidos p
-             LEFT JOIN facturas f ON f.IdPedido = p.id_pedido AND f.idCliente = p.idCliente
-             LEFT JOIN impuestos i ON i.IdImpuesto = f.idImpuesto
-             WHERE p.idCliente = ? AND p.id_usuario = ?
-             ORDER BY p.id_pedido DESC',
+             LEFT JOIN facturas f ON f.ID_Pedido = p.ID_Pedido AND f.ID_Cliente = p.ID_Cliente
+             LEFT JOIN impuestos i ON i.ID_Impuesto = f.ID_Impuesto
+             WHERE p.ID_Cliente = ? AND p.ID_Usuario = ?
+             ORDER BY p.ID_Pedido DESC',
             [$id_cliente, $autor]
         )->fetch_all(MYSQLI_ASSOC);
-        $equipos = servicio_equipos($conexion, $id_cliente);
-        $servicios = servicio_ordenes($conexion, $id_cliente);
-        $modelos_equipo = servicio_modelos($conexion);
+        $compra_elegible = equipos_compra_vigente($conexion, $id_cliente);
+        if ($compra_elegible) {
+            $equipos = equipos_adquiridos($conexion, $id_cliente);
+            $servicios = servicio_ordenes($conexion, $id_cliente);
+        }
     }
 } catch (mysqli_sql_exception $e) {
     error_log(sprintf('Error en perfil de cliente (MySQL %d, %s:%d)', $e->getCode(), basename($e->getFile()), $e->getLine()));
@@ -322,7 +310,7 @@ require __DIR__ . '/includes/header.php';
     <?php endif; ?>
 
     <?php if ($cliente !== null): ?>
-        <?php $tipo_actual = (int) $cliente['IdTipoCliente']; ?>
+        <?php $tipo_actual = (int) $cliente['ID_TipoCliente']; ?>
         <div class="perfil-cuadricula">
             <section class="tarjeta-formulario" id="datos-fiscales">
                 <h2 class="titulo-formulario">Datos fiscales</h2>
@@ -363,8 +351,8 @@ require __DIR__ . '/includes/header.php';
                             <?php foreach ($direcciones[$tipo_direccion] as $direccion): ?>
                                 <li>
                                     <strong><?= perfil_h($direccion['CalleNumero'] ?? 'Sin calle registrada') ?></strong>
-                                    <?php if (isset($colonias[$direccion['IdColonia']])): ?>
-                                        <span><?= perfil_h($colonias[$direccion['IdColonia']]) ?></span>
+                                    <?php if (isset($colonias[$direccion['ID_Colonia']])): ?>
+                                        <span><?= perfil_h($colonias[$direccion['ID_Colonia']]) ?></span>
                                     <?php endif; ?>
                                     <?php if ($direccion['Referencias'] !== null && $direccion['Referencias'] !== ''): ?>
                                         <span>Referencias: <?= perfil_h($direccion['Referencias']) ?></span>
@@ -405,8 +393,8 @@ require __DIR__ . '/includes/header.php';
                                 <label for="colonia-<?= $tipo_direccion ?>" data-etiqueta-colonia>Colonia, municipio, estado y país</label>
                                 <select id="colonia-<?= $tipo_direccion ?>" name="colonia" required>
                                     <option value="">Selecciona una colonia</option>
-                                    <?php foreach ($colonias as $id_colonia => $ubicacion): ?>
-                                        <option value="<?= $id_colonia ?>" <?= ($capturada['colonia'] ?? null) === $id_colonia ? 'selected' : '' ?>><?= perfil_h($ubicacion) ?></option>
+                                    <?php foreach ($colonias as $ID_Colonia => $ubicacion): ?>
+                                        <option value="<?= $ID_Colonia ?>" <?= ($capturada['colonia'] ?? null) === $ID_Colonia ? 'selected' : '' ?>><?= perfil_h($ubicacion) ?></option>
                                     <?php endforeach; ?>
                                 </select>
                             </div>
@@ -435,9 +423,9 @@ require __DIR__ . '/includes/header.php';
                         <tbody>
                         <?php foreach ($pedidos as $pedido): ?>
                             <tr>
-                                <td>#<?= (int) $pedido['id_pedido'] ?></td>
+                                <td>#<?= (int) $pedido['ID_Pedido'] ?></td>
                                 <td><?= perfil_h($pedido['fecha']) ?></td>
-                                <td><?= $pedido['IdFactura'] === null ? 'Sin factura' : '#' . (int) $pedido['IdFactura'] ?></td>
+                                <td><?= $pedido['ID_Factura'] === null ? 'Sin factura' : '#' . (int) $pedido['ID_Factura'] ?></td>
                                 <td><?= perfil_h($pedido['Nombre_Impuesto'] ?? '—') ?></td>
                                 <td>$<?= number_format((float) $pedido['total'], 2) ?> MXN</td>
                             </tr>

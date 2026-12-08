@@ -1,5 +1,5 @@
 <?php
-session_start();
+require_once __DIR__ . '/includes/sesion.php';
 require_once __DIR__ . '/includes/acceso_carrito.php';
 carrito_exigir_cliente();
 
@@ -34,7 +34,7 @@ include 'includes/header.php';
                 <?php
                 if (isset($_SESSION['carrito']) && count($_SESSION['carrito']) > 0) {
 
-                    foreach ($_SESSION['carrito'] as $id_producto => $item) {
+                    foreach ($_SESSION['carrito'] as $ID_Producto => $item) {
                         ?>
                         <tr class="fila-producto" data-precio="<?= htmlspecialchars((string) $item['precio'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
                             <td style="padding: 15px 10px; border-bottom: 1px solid #eee; display: flex; align-items: center; gap: 15px;">
@@ -46,11 +46,11 @@ include 'includes/header.php';
                             </td>
                             <td style="padding: 15px 10px; border-bottom: 1px solid #eee; text-align: center;">$<?php echo number_format($item['precio'], 2); ?></td>
                             <td style="padding: 15px 10px; border-bottom: 1px solid #eee; text-align: center;">
-                                <input type="number" class="input-cantidad" name="cantidad[<?= (int) $id_producto ?>]" value="<?= (int) $item['cantidad'] ?>" min="1" max="<?= COMPRA_CANTIDAD_MAXIMA ?>" required style="width: 60px; padding: 8px; text-align: center; border: 1px solid #ccc; border-radius: 4px;">
+                                <input type="number" class="input-cantidad" name="cantidad[<?= (int) $ID_Producto ?>]" value="<?= (int) $item['cantidad'] ?>" min="1" max="<?= COMPRA_CANTIDAD_MAXIMA ?>" required style="width: 60px; padding: 8px; text-align: center; border: 1px solid #ccc; border-radius: 4px;">
                             </td>
                             <td style="padding: 15px 10px; border-bottom: 1px solid #eee; text-align: center;"><strong class="precio-fila-texto">$<?php echo number_format($item['precio'] * $item['cantidad'], 2); ?></strong></td>
                             <td style="padding: 15px 10px; border-bottom: 1px solid #eee; text-align: center;">
-                                <a href="acciones_carrito.php?accion=eliminar&amp;id=<?= (int) $id_producto ?>" title="Eliminar" style="background: none; border: none; color: #dc3545; font-size: 18px; cursor: pointer;"><i class="fa-solid fa-trash"></i></a>
+                                <a href="acciones_carrito.php?accion=eliminar&amp;id=<?= (int) $ID_Producto ?>" title="Eliminar" style="background: none; border: none; color: #dc3545; font-size: 18px; cursor: pointer;"><i class="fa-solid fa-trash"></i></a>
                             </td>
                         </tr>
                         <?php

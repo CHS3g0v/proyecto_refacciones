@@ -42,7 +42,7 @@ function admin_subir_imagen(array $archivo): ?string {
 function admin_actualizar_anio_modelo(mysqli $db, int $modelo, int $anio, int $autor): void {
     $db->execute_query(
         'UPDATE modelos_maquina SET anio_Lanzamiento = ?, modificado_por = ?
-         WHERE Id_ModeloMaquina = ? AND NOT (anio_Lanzamiento <=> ?)',
+         WHERE ID_ModeloMaquina = ? AND NOT (anio_Lanzamiento <=> ?)',
         [$anio, $autor, $modelo, $anio]
     );
 }
@@ -50,23 +50,23 @@ function admin_actualizar_anio_modelo(mysqli $db, int $modelo, int $anio, int $a
 // Se llama dentro de la transacción y con el bloqueo del catálogo adquirido.
 function admin_modelo_por_nombre(mysqli $db, string $marca, string $modelo, ?int $anio, int $autor): int {
     $id_marca = $db->execute_query(
-        'SELECT Id_MarcaMaquina FROM marcas_maquinas WHERE TRIM(Nombre_Marca) = ? ORDER BY Id_MarcaMaquina LIMIT 1 FOR UPDATE',
+        'SELECT ID_MarcaMaquina FROM marcas_maquinas WHERE TRIM(Nombre_Marca) = ? ORDER BY ID_MarcaMaquina LIMIT 1 FOR UPDATE',
         [$marca]
     )->fetch_row();
     if ($id_marca !== null) {
         $marca_id = (int) $id_marca[0];
     } else {
-        $ultima = $db->query('SELECT Id_MarcaMaquina FROM marcas_maquinas ORDER BY Id_MarcaMaquina DESC LIMIT 1 FOR UPDATE')->fetch_row();
+        $ultima = $db->query('SELECT ID_MarcaMaquina FROM marcas_maquinas ORDER BY ID_MarcaMaquina DESC LIMIT 1 FOR UPDATE')->fetch_row();
         $marca_id = (int) ($ultima[0] ?? 0) + 1;
         if ($marca_id > COMPRA_CANTIDAD_MAXIMA) {
             throw new CompraException('El catálogo de marcas llegó a su límite de folios.');
         }
-        $db->execute_query('INSERT INTO marcas_maquinas (Id_MarcaMaquina, Nombre_Marca, creado_por) VALUES (?, ?, ?)', [$marca_id, $marca, $autor]);
+        $db->execute_query('INSERT INTO marcas_maquinas (ID_MarcaMaquina, Nombre_Marca, creado_por) VALUES (?, ?, ?)', [$marca_id, $marca, $autor]);
     }
 
     $id_modelo = $db->execute_query(
-        'SELECT Id_ModeloMaquina FROM modelos_maquina WHERE Id_MarcaMaquina = ? AND TRIM(Nombre_Modelo) = ?
-         ORDER BY Id_ModeloMaquina LIMIT 1 FOR UPDATE',
+        'SELECT ID_ModeloMaquina FROM modelos_maquina WHERE ID_MarcaMaquina = ? AND TRIM(Nombre_Modelo) = ?
+         ORDER BY ID_ModeloMaquina LIMIT 1 FOR UPDATE',
         [$marca_id, $modelo]
     )->fetch_row();
     if ($id_modelo !== null) {
@@ -77,13 +77,13 @@ function admin_modelo_por_nombre(mysqli $db, string $marca, string $modelo, ?int
         return $modelo_id;
     }
 
-    $ultimo = $db->query('SELECT Id_ModeloMaquina FROM modelos_maquina ORDER BY Id_ModeloMaquina DESC LIMIT 1 FOR UPDATE')->fetch_row();
+    $ultimo = $db->query('SELECT ID_ModeloMaquina FROM modelos_maquina ORDER BY ID_ModeloMaquina DESC LIMIT 1 FOR UPDATE')->fetch_row();
     $modelo_id = (int) ($ultimo[0] ?? 0) + 1;
     if ($modelo_id > COMPRA_CANTIDAD_MAXIMA) {
         throw new CompraException('El catálogo de modelos llegó a su límite de folios.');
     }
     $db->execute_query(
-        'INSERT INTO modelos_maquina (Id_ModeloMaquina, Id_MarcaMaquina, Nombre_Modelo, anio_Lanzamiento, creado_por)
+        'INSERT INTO modelos_maquina (ID_ModeloMaquina, ID_MarcaMaquina, Nombre_Modelo, anio_Lanzamiento, creado_por)
          VALUES (?, ?, ?, ?, ?)',
         [$modelo_id, $marca_id, $modelo, $anio, $autor]
     );
@@ -129,8 +129,8 @@ function admin_guardar_producto(mysqli $db, array $datos, array $archivo, int $a
         throw new CompraException('El modelo compatible seleccionado no es válido.');
     }
     if (!$modelo_por_nombre && $modelo > 0 && $db->execute_query(
-        'SELECT 1 FROM modelos_maquina m JOIN marcas_maquinas b ON b.Id_MarcaMaquina = m.Id_MarcaMaquina
-         WHERE m.Id_ModeloMaquina = ?', [$modelo]
+        'SELECT 1 FROM modelos_maquina m JOIN marcas_maquinas b ON b.ID_MarcaMaquina = m.ID_MarcaMaquina
+         WHERE m.ID_ModeloMaquina = ?', [$modelo]
     )->num_rows === 0) {
         throw new CompraException('Elige un modelo del catálogo de marcas.');
     }
@@ -153,7 +153,7 @@ function admin_guardar_producto(mysqli $db, array $datos, array $archivo, int $a
         $transaccion = true;
         $anterior = null;
         if ($id > 0) {
-            $anterior = $db->execute_query('SELECT nombre, imagen FROM productos WHERE id_producto = ? FOR UPDATE', [$id])->fetch_assoc();
+            $anterior = $db->execute_query('SELECT nombre, imagen FROM productos WHERE ID_Producto = ? FOR UPDATE', [$id])->fetch_assoc();
             if ($anterior === null) {
                 throw new CompraException('Ese producto ya no existe.');
             }
@@ -190,7 +190,7 @@ function admin_guardar_producto(mysqli $db, array $datos, array $archivo, int $a
         if ($id > 0) {
             $db->execute_query(
                 'UPDATE productos SET nombre = ?, sku = ?, precio = ?, descripcion = ?, categoria = ?, imagen = ?, modificado_por = ?
-                 WHERE id_producto = ?',
+                 WHERE ID_Producto = ?',
                 [$nombre_guardado, $sku, $precio, $descripcion, $categoria, $imagen_final, $autor, $id]
             );
         } else {
@@ -202,7 +202,7 @@ function admin_guardar_producto(mysqli $db, array $datos, array $archivo, int $a
         }
         if ($modelo > 0) {
             $db->execute_query(
-                'INSERT INTO compatibilidad_pieza_modelo (Id_Pieza, Id_ModeloMaquina, creado_por) VALUES (?, ?, ?)
+                'INSERT INTO compatibilidad_pieza_modelo (ID_Pieza, ID_ModeloMaquina, creado_por) VALUES (?, ?, ?)
                  ON DUPLICATE KEY UPDATE modificado_por = VALUES(creado_por)',
                 [$id, $modelo, $autor]
             );
@@ -228,8 +228,8 @@ function admin_guardar_producto(mysqli $db, array $datos, array $archivo, int $a
     }
 }
 
-function admin_eliminar_producto(mysqli $db, int $id_producto): void {
-    if ($id_producto < 1) {
+function admin_eliminar_producto(mysqli $db, int $ID_Producto): void {
+    if ($ID_Producto < 1) {
         throw new CompraException('Selecciona un producto válido para eliminar.');
     }
     $mensaje_historial = 'No se puede eliminar el producto porque tiene existencias, movimientos o pedidos históricos asociados.';
@@ -237,33 +237,33 @@ function admin_eliminar_producto(mysqli $db, int $id_producto): void {
     $confirmada = false;
     try {
         // Las inserciones que referencian el producto deben esperar hasta el fin de la transacción.
-        $producto = $db->prepare('SELECT id_producto FROM productos WHERE id_producto = ? FOR UPDATE');
-        $producto->bind_param('i', $id_producto);
+        $producto = $db->prepare('SELECT ID_Producto FROM productos WHERE ID_Producto = ? FOR UPDATE');
+        $producto->bind_param('i', $ID_Producto);
         $producto->execute();
         if ($producto->get_result()->fetch_row() === null) {
             throw new CompraException('El producto seleccionado no existe.');
         }
 
         $historial = $db->prepare(
-            'SELECT EXISTS (SELECT 1 FROM detalle_pedidos WHERE id_producto = ?)
-                 OR EXISTS (SELECT 1 FROM inventario_fisico WHERE Id_Pieza = ?)
-                 OR EXISTS (SELECT 1 FROM historial_movimientos_inventario WHERE Id_Pieza = ?)
+            'SELECT EXISTS (SELECT 1 FROM detalle_pedidos WHERE ID_Producto = ?)
+                 OR EXISTS (SELECT 1 FROM inventario_fisico WHERE ID_Pieza = ?)
+                 OR EXISTS (SELECT 1 FROM historial_movimientos_inventario WHERE ID_Pieza = ?)
                  OR EXISTS (SELECT 1 FROM detalle_orden_compra WHERE ID_Pieza = ?)
                  OR EXISTS (SELECT 1 FROM detalle_recepcion WHERE ID_Pieza = ?)
-                 OR EXISTS (SELECT 1 FROM refaccionesusadas_servicio WHERE IdPieza = ?)'
+                 OR EXISTS (SELECT 1 FROM refacciones_usadas_servicio WHERE ID_Pieza = ?)'
         );
-        $historial->bind_param('iiiiii', $id_producto, $id_producto, $id_producto, $id_producto, $id_producto, $id_producto);
+        $historial->bind_param('iiiiii', $ID_Producto, $ID_Producto, $ID_Producto, $ID_Producto, $ID_Producto, $ID_Producto);
         $historial->execute();
         if ((int) $historial->get_result()->fetch_row()[0] === 1) {
             throw new CompraException($mensaje_historial);
         }
 
-        $vinculos = $db->prepare('DELETE FROM compatibilidad_pieza_modelo WHERE Id_Pieza = ?');
-        $vinculos->bind_param('i', $id_producto);
+        $vinculos = $db->prepare('DELETE FROM compatibilidad_pieza_modelo WHERE ID_Pieza = ?');
+        $vinculos->bind_param('i', $ID_Producto);
         $vinculos->execute();
 
-        $borrar = $db->prepare('DELETE FROM productos WHERE id_producto = ?');
-        $borrar->bind_param('i', $id_producto);
+        $borrar = $db->prepare('DELETE FROM productos WHERE ID_Producto = ?');
+        $borrar->bind_param('i', $ID_Producto);
         $borrar->execute();
         $db->commit();
         $confirmada = true;
@@ -282,7 +282,7 @@ function admin_eliminar_producto(mysqli $db, int $id_producto): void {
 // Usar dentro de una transacción y con el bloqueo de folios de inventario adquirido.
 function admin_sumar_entrada(mysqli $db, int $producto, int $almacen, int $cantidad, string $observaciones, int $autor): void {
     $fila = $db->execute_query(
-        'SELECT Id_Inventario, Cantidad_Actual FROM inventario_fisico WHERE Id_Pieza = ? AND Id_Almacen = ? FOR UPDATE',
+        'SELECT ID_Inventario, Cantidad_Actual FROM inventario_fisico WHERE ID_Pieza = ? AND ID_Almacen = ? FOR UPDATE',
         [$producto, $almacen]
     )->fetch_assoc();
     $nuevo_total = (int) ($fila['Cantidad_Actual'] ?? 0) + $cantidad;
@@ -291,28 +291,28 @@ function admin_sumar_entrada(mysqli $db, int $producto, int $almacen, int $canti
     }
 
     if ($fila === null) {
-        $ultimo = $db->query('SELECT Id_Inventario FROM inventario_fisico ORDER BY Id_Inventario DESC LIMIT 1 FOR UPDATE')->fetch_row();
+        $ultimo = $db->query('SELECT ID_Inventario FROM inventario_fisico ORDER BY ID_Inventario DESC LIMIT 1 FOR UPDATE')->fetch_row();
         $id = (int) ($ultimo[0] ?? 0) + 1;
         if ($id > COMPRA_CANTIDAD_MAXIMA) {
             throw new CompraException('El inventario llegó a su límite de folios.');
         }
         $db->execute_query(
-            'INSERT INTO inventario_fisico (Id_Inventario, Id_Pieza, Id_Almacen, Cantidad_Actual, creado_por)
+            'INSERT INTO inventario_fisico (ID_Inventario, ID_Pieza, ID_Almacen, Cantidad_Actual, creado_por)
              VALUES (?, ?, ?, ?, ?)', [$id, $producto, $almacen, $nuevo_total, $autor]
         );
     } else {
-        $db->execute_query('UPDATE inventario_fisico SET Cantidad_Actual = ?, modificado_por = ? WHERE Id_Inventario = ?',
-            [$nuevo_total, $autor, $fila['Id_Inventario']]);
+        $db->execute_query('UPDATE inventario_fisico SET Cantidad_Actual = ?, modificado_por = ? WHERE ID_Inventario = ?',
+            [$nuevo_total, $autor, $fila['ID_Inventario']]);
     }
     $ultimo = $db->query(
-        'SELECT Id_Movimiento FROM historial_movimientos_inventario ORDER BY Id_Movimiento DESC LIMIT 1 FOR UPDATE'
+        'SELECT ID_Movimiento FROM historial_movimientos_inventario ORDER BY ID_Movimiento DESC LIMIT 1 FOR UPDATE'
     )->fetch_row();
     $movimiento = (int) ($ultimo[0] ?? 0) + 1;
     if ($movimiento > COMPRA_CANTIDAD_MAXIMA) {
         throw new CompraException('El historial llegó a su límite de folios.');
     }
     $db->execute_query(
-        'INSERT INTO historial_movimientos_inventario (Id_Movimiento, Id_Pieza, Id_TipoMovimiento, Cantidad, Fecha_Movimiento, Observaciones, creado_por)
+        'INSERT INTO historial_movimientos_inventario (ID_Movimiento, ID_Pieza, ID_TipoMovimiento, Cantidad, Fecha_Movimiento, Observaciones, creado_por)
          VALUES (?, ?, 1, ?, NOW(), ?, ?)', [$movimiento, $producto, $cantidad, $observaciones, $autor]
     );
 }
@@ -331,8 +331,8 @@ function admin_entrada(mysqli $db, int $producto, int $almacen, int $cantidad, s
     try {
         $db->begin_transaction();
         try {
-            if ($db->execute_query('SELECT 1 FROM productos WHERE id_producto = ?', [$producto])->num_rows === 0
-                || $db->execute_query('SELECT 1 FROM almacenes WHERE Id_Almacen = ?', [$almacen])->num_rows === 0) {
+            if ($db->execute_query('SELECT 1 FROM productos WHERE ID_Producto = ?', [$producto])->num_rows === 0
+                || $db->execute_query('SELECT 1 FROM almacenes WHERE ID_Almacen = ?', [$almacen])->num_rows === 0) {
                 throw new CompraException('El producto o el almacén ya no existe.');
             }
             admin_sumar_entrada($db, $producto, $almacen, $cantidad, $observaciones, $autor);
@@ -355,38 +355,38 @@ function admin_empleado_id($valor): int {
 
 function admin_catalogos_empleados(mysqli $db): array {
     return [
-        'IdPuesto' => $db->query(
-            "SELECT p.IdPuesto AS id, CONCAT_WS(' — ', p.NombrePuesto, d.Nombre_Departamento) AS etiqueta
-             FROM puestos p LEFT JOIN departamentos d ON d.IdDepartamento = p.IdDepartamento
-             ORDER BY p.NombrePuesto, d.Nombre_Departamento, p.IdPuesto"
+        'ID_Puesto' => $db->query(
+            "SELECT p.ID_Puesto AS id, CONCAT_WS(' — ', p.NombrePuesto, d.Nombre_Departamento) AS etiqueta
+             FROM puestos p LEFT JOIN departamentos d ON d.ID_Departamento = p.ID_Departamento
+             ORDER BY p.NombrePuesto, d.Nombre_Departamento, p.ID_Puesto"
         )->fetch_all(MYSQLI_ASSOC),
-        'IdTurno' => $db->query(
-            "SELECT IdTurno AS id, CONCAT_WS(' · ', Descripcion,
+        'ID_Turno' => $db->query(
+            "SELECT ID_Turno AS id, CONCAT_WS(' · ', Descripcion,
                  NULLIF(CONCAT_WS(' - ', Hora_Entrada, Hora_Salida), '')) AS etiqueta
-             FROM turnos ORDER BY Hora_Entrada, IdTurno"
+             FROM turnos ORDER BY Hora_Entrada, ID_Turno"
         )->fetch_all(MYSQLI_ASSOC),
-        'IdEstatus' => $db->query(
-            'SELECT id_estatus_entidad AS id, descripcion AS etiqueta
-             FROM estatus_entidad ORDER BY id_estatus_entidad'
+        'ID_EstatusEntidad' => $db->query(
+            'SELECT ID_EstatusEntidad AS id, descripcion AS etiqueta
+             FROM estatus_entidad ORDER BY ID_EstatusEntidad'
         )->fetch_all(MYSQLI_ASSOC),
     ];
 }
 
 function admin_listar_empleados(mysqli $db): array {
     return $db->query(
-        "SELECT e.IdEmpleado, e.Nombres, e.App, e.Apm, e.RFC, e.CURP, e.NSS, e.Fecha_Ingreso,
-                e.IdPuesto, e.IdTurno, e.IdEstatus,
+        "SELECT e.ID_Empleado, e.Nombres, e.App, e.Apm, e.RFC, e.CURP, e.NSS, e.Fecha_Ingreso,
+                e.ID_Puesto, e.ID_Turno, e.ID_EstatusEntidad,
                 CONCAT_WS(' ', e.Nombres, e.App, e.Apm) AS nombre_completo,
                 CONCAT_WS(' — ', p.NombrePuesto, d.Nombre_Departamento) AS puesto,
                 CONCAT_WS(' · ', t.Descripcion,
                     NULLIF(CONCAT_WS(' - ', t.Hora_Entrada, t.Hora_Salida), '')) AS turno,
                 s.descripcion AS estatus
          FROM empleados e
-         LEFT JOIN puestos p ON p.IdPuesto = e.IdPuesto
-         LEFT JOIN departamentos d ON d.IdDepartamento = p.IdDepartamento
-         LEFT JOIN turnos t ON t.IdTurno = e.IdTurno
-         LEFT JOIN estatus_entidad s ON s.id_estatus_entidad = e.IdEstatus
-         ORDER BY e.IdEmpleado ASC"
+         LEFT JOIN puestos p ON p.ID_Puesto = e.ID_Puesto
+         LEFT JOIN departamentos d ON d.ID_Departamento = p.ID_Departamento
+         LEFT JOIN turnos t ON t.ID_Turno = e.ID_Turno
+         LEFT JOIN estatus_entidad s ON s.ID_EstatusEntidad = e.ID_EstatusEntidad
+         ORDER BY e.ID_Empleado ASC"
     )->fetch_all(MYSQLI_ASSOC);
 }
 
@@ -416,12 +416,12 @@ function admin_guardar_empleado(mysqli $db, array $datos, ?int $id, int $autor):
         }
     }
 
-    $puesto = admin_empleado_id($datos['IdPuesto'] ?? null);
-    $turno = admin_empleado_id($datos['IdTurno'] ?? null);
-    $estatus = admin_empleado_id($datos['IdEstatus'] ?? null);
+    $puesto = admin_empleado_id($datos['ID_Puesto'] ?? null);
+    $turno = admin_empleado_id($datos['ID_Turno'] ?? null);
+    $estatus = admin_empleado_id($datos['ID_EstatusEntidad'] ?? null);
     if (!$puesto || !$turno || !$estatus || !$db->execute_query(
         'SELECT 1 FROM puestos p CROSS JOIN turnos t CROSS JOIN estatus_entidad e
-         WHERE p.IdPuesto = ? AND t.IdTurno = ? AND e.id_estatus_entidad = ?',
+         WHERE p.ID_Puesto = ? AND t.ID_Turno = ? AND e.ID_EstatusEntidad = ?',
         [$puesto, $turno, $estatus]
     )->fetch_row()) {
         throw new CompraException('Selecciona un puesto, turno y estatus válidos.');
@@ -432,7 +432,7 @@ function admin_guardar_empleado(mysqli $db, array $datos, ?int $id, int $autor):
         $fecha === '' ? null : $fecha, $autor];
     if ($id === null) {
         $insertar = $db->prepare(
-            'INSERT INTO empleados (Nombres, App, Apm, RFC, CURP, NSS, IdPuesto, IdTurno, IdEstatus, Fecha_Ingreso, creado_por)
+            'INSERT INTO empleados (Nombres, App, Apm, RFC, CURP, NSS, ID_Puesto, ID_Turno, ID_EstatusEntidad, Fecha_Ingreso, creado_por)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         );
         $insertar->bind_param('ssssssiiisi', ...$valores);
@@ -442,13 +442,13 @@ function admin_guardar_empleado(mysqli $db, array $datos, ?int $id, int $autor):
 
     $actualizar = $db->prepare(
         'UPDATE empleados SET Nombres = ?, App = ?, Apm = ?, RFC = ?, CURP = ?, NSS = ?,
-         IdPuesto = ?, IdTurno = ?, IdEstatus = ?, Fecha_Ingreso = ?, modificado_por = ? WHERE IdEmpleado = ?'
+         ID_Puesto = ?, ID_Turno = ?, ID_EstatusEntidad = ?, Fecha_Ingreso = ?, modificado_por = ? WHERE ID_Empleado = ?'
     );
     $valores[] = $id;
     $actualizar->bind_param('ssssssiiisii', ...$valores);
     $actualizar->execute();
     if ($actualizar->affected_rows === 0 && !$db->execute_query(
-        'SELECT 1 FROM empleados WHERE IdEmpleado = ?', [$id]
+        'SELECT 1 FROM empleados WHERE ID_Empleado = ?', [$id]
     )->fetch_row()) {
         throw new CompraException('El empleado seleccionado no existe.');
     }
@@ -458,7 +458,7 @@ function admin_guardar_empleado(mysqli $db, array $datos, ?int $id, int $autor):
 
 function admin_estatus_pedidos(mysqli $db): array {
     return $db->execute_query(
-        'SELECT id_estatus_pedido, descripcion FROM estatus_pedidos ORDER BY id_estatus_pedido'
+        'SELECT ID_EstatusPedido, descripcion FROM estatus_pedidos ORDER BY ID_EstatusPedido'
     )->fetch_all(MYSQLI_ASSOC);
 }
 
@@ -471,7 +471,7 @@ function admin_pedido_id($valor): int {
 function admin_listar_pedidos(mysqli $db, array $filtros, array $estatus): array {
     $condiciones = [];
     $parametros = [];
-    foreach (['folio' => 'p.id_pedido', 'estatus' => 'p.id_estatus_pedido'] as $campo => $columna) {
+    foreach (['folio' => 'p.ID_Pedido', 'estatus' => 'p.ID_EstatusPedido'] as $campo => $columna) {
         if ($filtros[$campo] === '') {
             continue;
         }
@@ -499,38 +499,38 @@ function admin_listar_pedidos(mysqli $db, array $filtros, array $estatus): array
         throw new CompraException('La fecha inicial debe ser anterior o igual a la fecha final.');
     }
 
-    $sql = 'SELECT p.id_pedido, p.fecha, c.RazonSocial_o_Nombre AS cliente, u.correo, p.cantidad, p.total,
-                   ep.descripcion AS estatus, f.IdFactura, g.Id_Guia, g.total_guias
+    $sql = 'SELECT p.ID_Pedido, p.fecha, c.RazonSocial_o_Nombre AS cliente, u.correo, p.cantidad, p.total,
+                   ep.descripcion AS estatus, f.ID_Factura, g.ID_Guia, g.total_guias
             FROM pedidos p
-            INNER JOIN clientes c ON c.idCliente = p.idCliente
-            INNER JOIN usuarios u ON u.id_usuario = p.id_usuario AND u.idCliente = p.idCliente
-            INNER JOIN estatus_pedidos ep ON ep.id_estatus_pedido = p.id_estatus_pedido
-            LEFT JOIN facturas f ON f.IdPedido = p.id_pedido AND f.idCliente = p.idCliente
+            INNER JOIN clientes c ON c.ID_Cliente = p.ID_Cliente
+            INNER JOIN usuarios u ON u.ID_Usuario = p.ID_Usuario AND u.ID_Cliente = p.ID_Cliente
+            INNER JOIN estatus_pedidos ep ON ep.ID_EstatusPedido = p.ID_EstatusPedido
+            LEFT JOIN facturas f ON f.ID_Pedido = p.ID_Pedido AND f.ID_Cliente = p.ID_Cliente
             LEFT JOIN (
-                SELECT IdPedido, idCliente, MIN(Id_Guia) AS Id_Guia, COUNT(*) AS total_guias
-                FROM guias_envio WHERE IdPedido IS NOT NULL GROUP BY IdPedido, idCliente
-            ) g ON g.IdPedido = p.id_pedido AND g.idCliente = p.idCliente';
+                SELECT ID_Pedido, ID_Cliente, MIN(ID_Guia) AS ID_Guia, COUNT(*) AS total_guias
+                FROM guias_envio WHERE ID_Pedido IS NOT NULL GROUP BY ID_Pedido, ID_Cliente
+            ) g ON g.ID_Pedido = p.ID_Pedido AND g.ID_Cliente = p.ID_Cliente';
     if ($condiciones !== []) {
         $sql .= ' WHERE ' . implode(' AND ', $condiciones);
     }
-    return $db->execute_query($sql . ' ORDER BY p.id_pedido DESC', $parametros)->fetch_all(MYSQLI_ASSOC);
+    return $db->execute_query($sql . ' ORDER BY p.ID_Pedido DESC', $parametros)->fetch_all(MYSQLI_ASSOC);
 }
 
 function admin_detalle_pedido(mysqli $db, int $id): ?array {
     $pedido = $db->execute_query(
-        'SELECT p.id_pedido, p.fecha, c.RazonSocial_o_Nombre AS cliente, c.RFC,
+        'SELECT p.ID_Pedido, p.fecha, c.RazonSocial_o_Nombre AS cliente, c.RFC,
                 u.nombre AS comprador, u.correo, ep.descripcion AS estatus, p.subtotal, p.total,
                 p.creado_por, p.fecha_creacion, p.modificado_por, p.fecha_modificacion,
-                f.IdFactura, f.Fecha_Facturacion, f.SubTotal AS subtotal_factura, ef.descripcion AS estatus_factura,
+                f.ID_Factura, f.Fecha_Facturacion, f.SubTotal AS subtotal_factura, ef.descripcion AS estatus_factura,
                 i.Nombre_Impuesto AS impuesto_factura
          FROM pedidos p
-         INNER JOIN clientes c ON c.idCliente = p.idCliente
-         INNER JOIN usuarios u ON u.id_usuario = p.id_usuario AND u.idCliente = p.idCliente
-         INNER JOIN estatus_pedidos ep ON ep.id_estatus_pedido = p.id_estatus_pedido
-         LEFT JOIN facturas f ON f.IdPedido = p.id_pedido AND f.idCliente = p.idCliente
-         LEFT JOIN impuestos i ON i.IdImpuesto = f.idImpuesto
-         LEFT JOIN estatus_financiero ef ON ef.id_estatus_financiero = f.IdEstatus
-         WHERE p.id_pedido = ?',
+         INNER JOIN clientes c ON c.ID_Cliente = p.ID_Cliente
+         INNER JOIN usuarios u ON u.ID_Usuario = p.ID_Usuario AND u.ID_Cliente = p.ID_Cliente
+         INNER JOIN estatus_pedidos ep ON ep.ID_EstatusPedido = p.ID_EstatusPedido
+         LEFT JOIN facturas f ON f.ID_Pedido = p.ID_Pedido AND f.ID_Cliente = p.ID_Cliente
+         LEFT JOIN impuestos i ON i.ID_Impuesto = f.ID_Impuesto
+         LEFT JOIN estatus_financiero ef ON ef.ID_EstatusFinanciero = f.ID_EstatusFinanciero
+         WHERE p.ID_Pedido = ?',
         [$id]
     )->fetch_assoc();
     if ($pedido === null) {
@@ -539,43 +539,43 @@ function admin_detalle_pedido(mysqli $db, int $id): ?array {
 
     $pedido['partidas'] = $db->execute_query(
         'SELECT pr.sku, pr.nombre, d.cantidad, d.precio_unitario, d.subtotal
-         FROM detalle_pedidos d INNER JOIN productos pr ON pr.id_producto = d.id_producto
-         WHERE d.id_pedido = ? ORDER BY d.id_detalle',
+         FROM detalle_pedidos d INNER JOIN productos pr ON pr.ID_Producto = d.ID_Producto
+         WHERE d.ID_Pedido = ? ORDER BY d.ID_Detalle',
         [$id]
     )->fetch_all(MYSQLI_ASSOC);
     $pedido['guias'] = $db->execute_query(
-        "SELECT g.Id_Guia, pa.Nombre_Empresa AS paqueteria, g.Numero_Rastreo,
+        "SELECT g.ID_Guia, pa.Nombre_Empresa AS paqueteria, g.Numero_Rastreo,
                 ee.Descripcion AS estatus, g.Costo_Envio, g.Fecha_Envio, g.FechaEntrega_Estimada,
                 NULLIF(CONCAT_WS(', ', NULLIF(d.CalleNumero, ''), NULLIF(cl.Nombre_Colonia, ''),
                     CONCAT('C.P. ', NULLIF(cl.Codigo_Postal, '')), m.Nombre_municipio,
                     es.Nombre_Estado, pais.Nombre_Pais), '') AS direccion,
                 d.Referencias
          FROM pedidos p
-         INNER JOIN guias_envio g ON g.IdPedido = p.id_pedido AND g.idCliente = p.idCliente
-         LEFT JOIN paqueterias pa ON pa.IdPaqueteria = g.IdPaqueteria
-         LEFT JOIN estatusenvio ee ON ee.IdEstatusEnvio = g.IdEstatusEnvio
-         LEFT JOIN direcciones_envio d ON d.IdDirecciones_Envio = g.IdDirecciones_Envio AND d.IdCliente = g.idCliente
-         LEFT JOIN colonias cl ON cl.Id_Colonia = d.IdColonia
-         LEFT JOIN municipios m ON m.Id_municipio = cl.Id_Municipio
-         LEFT JOIN estados es ON es.Id_estado = m.id_Estado
-         LEFT JOIN paises pais ON pais.ID_Pais = es.id_pais
-         WHERE p.id_pedido = ? ORDER BY g.Id_Guia",
+         INNER JOIN guias_envio g ON g.ID_Pedido = p.ID_Pedido AND g.ID_Cliente = p.ID_Cliente
+         LEFT JOIN paqueterias pa ON pa.ID_Paqueteria = g.ID_Paqueteria
+         LEFT JOIN estatus_envio ee ON ee.ID_EstatusEnvio = g.ID_EstatusEnvio
+         LEFT JOIN direcciones_envio d ON d.ID_Direcciones_Envio = g.ID_Direcciones_Envio AND d.ID_Cliente = g.ID_Cliente
+         LEFT JOIN colonias cl ON cl.ID_Colonia = d.ID_Colonia
+         LEFT JOIN municipios m ON m.ID_Municipio = cl.ID_Municipio
+         LEFT JOIN estados es ON es.ID_Estado = m.ID_Estado
+         LEFT JOIN paises pais ON pais.ID_Pais = es.ID_Pais
+         WHERE p.ID_Pedido = ? ORDER BY g.ID_Guia",
         [$id]
     )->fetch_all(MYSQLI_ASSOC);
-    if ($pedido['IdFactura'] !== null) {
+    if ($pedido['ID_Factura'] !== null) {
         $pedido['pagos'] = $db->execute_query(
             'SELECT mp.Descripcion AS metodo, pg.Monto_Pagado, pg.FechaPago, pg.Comprobante
-             FROM pagos_cliente pg LEFT JOIN metodos_pago mp ON mp.Id_MetodoPago = pg.Id_MetodoPago
-             WHERE pg.IdFactura = ? ORDER BY pg.FechaPago, pg.IdPago',
-            [$pedido['IdFactura']]
+             FROM pagos_cliente pg LEFT JOIN metodos_pago mp ON mp.ID_MetodoPago = pg.ID_MetodoPago
+             WHERE pg.ID_Factura = ? ORDER BY pg.FechaPago, pg.ID_Pago',
+            [$pedido['ID_Factura']]
         )->fetch_all(MYSQLI_ASSOC);
     } else {
         $pedido['pagos'] = $db->execute_query(
             "SELECT mp.Descripcion AS metodo, pg.Monto_Pagado, pg.FechaPago, pg.Comprobante
              FROM pedidos p
-             INNER JOIN pagos_cliente pg ON pg.Comprobante = CONCAT('SIM-PED-', p.id_pedido) AND pg.IdFactura IS NULL
-             LEFT JOIN metodos_pago mp ON mp.Id_MetodoPago = pg.Id_MetodoPago
-             WHERE p.id_pedido = ? ORDER BY pg.FechaPago, pg.IdPago",
+             INNER JOIN pagos_cliente pg ON pg.Comprobante = CONCAT('SIM-PED-', p.ID_Pedido) AND pg.ID_Factura IS NULL
+             LEFT JOIN metodos_pago mp ON mp.ID_MetodoPago = pg.ID_MetodoPago
+             WHERE p.ID_Pedido = ? ORDER BY pg.FechaPago, pg.ID_Pago",
             [$id]
         )->fetch_all(MYSQLI_ASSOC);
     }

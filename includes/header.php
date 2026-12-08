@@ -1,6 +1,6 @@
 <?php
 if (session_status() === PHP_SESSION_NONE) {
-    session_start();
+    require_once __DIR__ . '/sesion.php';
 }
 require_once __DIR__ . '/acceso_carrito.php';
 ?>
@@ -30,7 +30,7 @@ require_once __DIR__ . '/acceso_carrito.php';
 
             <?php if (isset($_SESSION['nombre'])): ?>
 
-                <a href="<?= (int) ($_SESSION['id_rol'] ?? 0) === 2 ? 'perfil.php' : '#' ?>" class="btn-header" style="display: inline-flex; align-items: center; gap: 8px; padding: 8px 15px; border: 1px solid rgba(255,255,255,0.4); border-radius: 6px; color: white; text-decoration: none; font-weight: bold;">
+                <a href="<?= (int) ($_SESSION['ID_Rol'] ?? 0) === 2 ? 'perfil.php' : '#' ?>" class="btn-header" style="display: inline-flex; align-items: center; gap: 8px; padding: 8px 15px; border: 1px solid rgba(255,255,255,0.4); border-radius: 6px; color: white; text-decoration: none; font-weight: bold;">
                     <i class="fa-solid fa-user-check"></i>
                     <?php echo htmlspecialchars($_SESSION['nombre'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?>
                 </a>
@@ -67,7 +67,7 @@ require_once __DIR__ . '/acceso_carrito.php';
 
             <a href="busqueda.php" class="tab">Búsqueda de Número de Repuesto</a>
 
-            <?php if (isset($_SESSION['id_rol']) && (int) $_SESSION['id_rol'] === 1): ?>
+            <?php if (isset($_SESSION['ID_Rol']) && (int) $_SESSION['ID_Rol'] === 1): ?>
                 <a href="panel_admin.php" class="tab">Administración</a>
             <?php endif; ?>
         </div>

@@ -2,7 +2,7 @@
 $url_servicio = 'panel_admin.php?tab=servicio';
 $seleccionada = null;
 foreach ($servicio_admin['ordenes'] as $orden) {
-    if ((int) $orden['IdOrdenServicio'] === $orden_servicio) {
+    if ((int) $orden['ID_OrdenServicio'] === $orden_servicio) {
         $seleccionada = $orden;
         break;
     }
@@ -21,7 +21,7 @@ $nueva_orden = ($_POST['accion'] ?? '') === 'crear_servicio' ? $_POST : [];
 <section class="tarjeta-formulario admin-seccion" id="nueva-orden-servicio">
     <h2 class="titulo-formulario">Crear orden de servicio</h2>
     <?php if ($servicio_admin['equipos'] === [] || $servicio_admin['tipos'] === []): ?>
-        <p>Se necesita un equipo registrado por un cliente y un tipo de servicio.</p>
+        <p>Selecciona equipos vinculados a compras vigentes de lámparas LED y punteros láser.</p>
     <?php else: ?>
         <form method="post" action="<?= admin_h($url_servicio) ?>#nueva-orden-servicio" class="admin-formulario">
             <?php $campos_servicio('crear_servicio'); ?>
@@ -30,9 +30,10 @@ $nueva_orden = ($_POST['accion'] ?? '') === 'crear_servicio' ? $_POST : [];
                 <select id="servicio-equipo" name="equipo" required>
                     <option value="">Selecciona un equipo</option>
                     <?php foreach ($servicio_admin['equipos'] as $equipo): ?>
-                        <option value="<?= (int) $equipo['IdEquipo'] ?>"
-                            <?= compra_entero($nueva_orden['equipo'] ?? null) === (int) $equipo['IdEquipo'] ? 'selected' : '' ?>>
-                            <?= admin_h($equipo['RazonSocial_o_Nombre'] . ' · ' . servicio_equipo_etiqueta($equipo)) ?>
+                        <option value="<?= (int) $equipo['ID_Equipo'] ?>"
+                            <?= compra_entero($nueva_orden['equipo'] ?? null) === (int) $equipo['ID_Equipo'] ? 'selected' : '' ?>>
+                            <?= admin_h($equipo['RazonSocial_o_Nombre'] . ' · ' . servicio_equipo_etiqueta($equipo)
+                                . ' · ' . producto_ficha(['nombre' => $equipo['ProductoAdquirido']])['nombre_limpio']) ?>
                         </option>
                     <?php endforeach; ?>
                 </select>
@@ -42,8 +43,8 @@ $nueva_orden = ($_POST['accion'] ?? '') === 'crear_servicio' ? $_POST : [];
                 <select id="servicio-tipo" name="tipo_servicio" required>
                     <option value="">Selecciona un servicio</option>
                     <?php foreach ($servicio_admin['tipos'] as $tipo): ?>
-                        <option value="<?= (int) $tipo['IdTipoServicios'] ?>"
-                            <?= compra_entero($nueva_orden['tipo_servicio'] ?? null) === (int) $tipo['IdTipoServicios'] ? 'selected' : '' ?>>
+                        <option value="<?= (int) $tipo['ID_TipoServicios'] ?>"
+                            <?= compra_entero($nueva_orden['tipo_servicio'] ?? null) === (int) $tipo['ID_TipoServicios'] ? 'selected' : '' ?>>
                             <?= admin_h($tipo['Descripcion']) ?>
                         </option>
                     <?php endforeach; ?>
@@ -79,13 +80,13 @@ $nueva_orden = ($_POST['accion'] ?? '') === 'crear_servicio' ? $_POST : [];
                 <tbody>
                 <?php foreach ($servicio_admin['ordenes'] as $orden): ?>
                     <tr>
-                        <td>#<?= (int) $orden['IdOrdenServicio'] ?></td>
+                        <td>#<?= (int) $orden['ID_OrdenServicio'] ?></td>
                         <td><?= admin_h($orden['RazonSocial_o_Nombre']) ?></td>
                         <td><?= admin_h(servicio_equipo_etiqueta($orden)) ?></td>
                         <td><?= admin_h($orden['servicio'] ?? '—') ?></td>
                         <td><?= admin_h($orden['estatus'] ?? '—') ?></td>
                         <td><?= admin_h(substr($orden['FechaEntrega_Estimada'] ?? '—', 0, 10)) ?></td>
-                        <td><a class="btn-regresar" href="<?= admin_h($url_servicio . '&orden=' . $orden['IdOrdenServicio']) ?>#orden-seleccionada">Gestionar</a></td>
+                        <td><a class="btn-regresar" href="<?= admin_h($url_servicio . '&orden=' . $orden['ID_OrdenServicio']) ?>#orden-seleccionada">Gestionar</a></td>
                     </tr>
                 <?php endforeach; ?>
                 </tbody>
@@ -97,7 +98,7 @@ $nueva_orden = ($_POST['accion'] ?? '') === 'crear_servicio' ? $_POST : [];
 <?php if ($seleccionada !== null): ?>
     <?php
     $url_orden = $url_servicio . '&orden=' . $orden_servicio . '#orden-seleccionada';
-    $abierta = !in_array((int) $seleccionada['IdEstatusServicio'], SERVICIO_ESTADOS_CERRADOS, true);
+    $abierta = !in_array((int) $seleccionada['ID_EstatusServicio'], SERVICIO_ESTADOS_CERRADOS, true);
     ?>
     <section class="tarjeta-formulario admin-seccion" id="orden-seleccionada">
         <h2 class="titulo-formulario">Orden de servicio #<?= $orden_servicio ?></h2>
@@ -112,8 +113,8 @@ $nueva_orden = ($_POST['accion'] ?? '') === 'crear_servicio' ? $_POST : [];
                 <label for="servicio-estatus">Estatus de la orden</label>
                 <select id="servicio-estatus" name="estatus_servicio" required>
                     <?php foreach ($servicio_admin['estados'] as $estado): ?>
-                        <option value="<?= (int) $estado['IdEstatusServicio'] ?>"
-                            <?= (int) $seleccionada['IdEstatusServicio'] === (int) $estado['IdEstatusServicio'] ? 'selected' : '' ?>>
+                        <option value="<?= (int) $estado['ID_EstatusServicio'] ?>"
+                            <?= (int) $seleccionada['ID_EstatusServicio'] === (int) $estado['ID_EstatusServicio'] ? 'selected' : '' ?>>
                             <?= admin_h($estado['Descripcion']) ?>
                         </option>
                     <?php endforeach; ?>
@@ -135,7 +136,7 @@ $nueva_orden = ($_POST['accion'] ?? '') === 'crear_servicio' ? $_POST : [];
                     <select id="servicio-tecnico" name="tecnico" required>
                         <option value="">Elige un técnico</option>
                         <?php foreach ($servicio_admin['tecnicos'] as $tecnico): ?>
-                            <option value="<?= (int) $tecnico['IdEmpleado'] ?>"><?= admin_h($tecnico['tecnico'] . ' · ' . $tecnico['NombrePuesto']) ?></option>
+                            <option value="<?= (int) $tecnico['ID_Empleado'] ?>"><?= admin_h($tecnico['tecnico'] . ' · ' . $tecnico['NombrePuesto']) ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>
@@ -161,7 +162,7 @@ $nueva_orden = ($_POST['accion'] ?? '') === 'crear_servicio' ? $_POST : [];
                     <select id="servicio-pieza" name="pieza" required>
                         <option value="">Elige una refacción</option>
                         <?php foreach ($servicio_admin['stock'] as $pieza): ?>
-                            <option value="<?= (int) $pieza['id_producto'] ?>">
+                            <option value="<?= (int) $pieza['ID_Producto'] ?>">
                                 <?= admin_h(trim(($pieza['sku'] ?? '') . ' ' . producto_ficha($pieza)['nombre_limpio'])) ?>
                                 · <?= admin_h(admin_pedido_mxn($pieza['precio'])) ?> · <?= (int) $pieza['Cantidad_Actual'] ?> disponibles
                             </option>

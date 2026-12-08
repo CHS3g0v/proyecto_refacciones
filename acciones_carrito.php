@@ -1,12 +1,12 @@
 <?php
-session_start();
+require_once __DIR__ . '/includes/sesion.php';
 require_once __DIR__ . '/includes/acceso_carrito.php';
 carrito_exigir_cliente();
 
 require_once __DIR__ . '/includes/compra.php';
 
 $accion = $_GET['accion'] ?? '';
-$autor = (int) $_SESSION['id_usuario'];
+$autor = (int) $_SESSION['ID_Usuario'];
 
 if ($accion === 'actualizar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $csrf = $_SESSION['carrito_csrf'] ?? '';
@@ -39,7 +39,7 @@ if ($accion === 'actualizar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 if ($accion === 'agregar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
-    $id = compra_entero($_POST['id_producto'] ?? null);
+    $id = compra_entero($_POST['ID_Producto'] ?? $_POST[strtolower('ID_Producto')] ?? null);
     $cantidad = compra_entero($_POST['cantidad'] ?? null);
     if ($id === 0 || $cantidad === 0) {
         $_SESSION['carrito_error'] = 'Selecciona un producto y una cantidad válidos.';
@@ -49,7 +49,7 @@ if ($accion === 'agregar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 
     require_once __DIR__ . '/config/conexion.php';
     $producto = $conexion->execute_query(
-        'SELECT nombre, sku, precio, imagen FROM productos WHERE id_producto = ?',
+        'SELECT nombre, sku, precio, imagen FROM productos WHERE ID_Producto = ?',
         [$id]
     )->fetch_assoc();
     if ($producto === null) {

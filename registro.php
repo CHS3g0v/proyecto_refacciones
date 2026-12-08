@@ -1,5 +1,5 @@
 <?php
-session_start();
+require_once __DIR__ . '/includes/sesion.php';
 require_once 'config/conexion.php';
 
 $mensaje = "";
@@ -8,8 +8,8 @@ $nombres = '';
 $apellidoPaterno = '';
 $apellidoMaterno = '';
 $tipos = [];
-foreach ($conexion->query('SELECT idTipoCliente, Descripcion FROM tipos_cliente ORDER BY idTipoCliente ASC') as $fila) {
-    $id_tipo = (int) $fila['idTipoCliente'];
+foreach ($conexion->query('SELECT ID_TipoCliente, Descripcion FROM tipos_cliente ORDER BY ID_TipoCliente ASC') as $fila) {
+    $id_tipo = (int) $fila['ID_TipoCliente'];
     $tipos[$id_tipo] = $fila['Descripcion'] ?? 'Tipo #' . $id_tipo;
 }
 $tipo_cliente = isset($tipos[5]) ? 5 : null;
@@ -39,7 +39,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         $transaccion_abierta = false;
         try {
-            $check_correo = $conexion->prepare('SELECT id_usuario FROM usuarios WHERE correo = ? LIMIT 1');
+            $check_correo = $conexion->prepare('SELECT ID_Usuario FROM usuarios WHERE correo = ? LIMIT 1');
             $check_correo->bind_param('s', $correo);
             $check_correo->execute();
             $correo_existe = $check_correo->get_result()->num_rows > 0;
@@ -54,12 +54,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $transaccion_abierta = true;
                 $autor = auditoria_primer_administrador($conexion);
                 $conexion->execute_query(
-                    'INSERT INTO usuarios (nombre, correo, password, id_rol, idCliente, creado_por) VALUES (?, ?, ?, 2, NULL, ?)',
+                    'INSERT INTO usuarios (nombre, correo, password, ID_Rol, ID_Cliente, creado_por) VALUES (?, ?, ?, 2, NULL, ?)',
                     [$nombre, $correo, $password_hash, $autor]
                 );
                 $nuevo_id_usuario = (int) $conexion->insert_id;
                 $conexion->execute_query(
-                    "INSERT INTO clientes (RazonSocial_o_Nombre, RFC, IdTipoCliente, IdEstatus, Limite_Credito, creado_por)
+                    "INSERT INTO clientes (RazonSocial_o_Nombre, RFC, ID_TipoCliente, ID_EstatusEntidad, Limite_Credito, creado_por)
                      VALUES (?, NULLIF(?, ''), ?, 1, 0.00, ?)",
                     [$nombre, $rfc, $tipo_cliente, $nuevo_id_usuario]
                 );
@@ -67,12 +67,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $conexion->execute_query('SET @textilnet_alta_usuario = ?', [$nuevo_id_usuario]);
                 try {
                     $conexion->execute_query(
-                        'UPDATE usuarios SET idCliente = ?, creado_por = id_usuario
-                         WHERE id_usuario = ? AND id_rol = 2 AND idCliente IS NULL',
+                        'UPDATE usuarios SET ID_Cliente = ?, creado_por = ID_Usuario
+                         WHERE ID_Usuario = ? AND ID_Rol = 2 AND ID_Cliente IS NULL',
                         [$id_cliente_nuevo, $nuevo_id_usuario]
                     );
                     $cuenta = $conexion->execute_query(
-                        'SELECT id_usuario FROM usuarios WHERE id_usuario = ? AND idCliente = ? AND id_rol = 2 AND creado_por = id_usuario',
+                        'SELECT ID_Usuario FROM usuarios WHERE ID_Usuario = ? AND ID_Cliente = ? AND ID_Rol = 2 AND creado_por = ID_Usuario',
                         [$nuevo_id_usuario, $id_cliente_nuevo]
                     )->fetch_assoc();
                     if ($cuenta === null) {

@@ -27,6 +27,16 @@ if ($motor_activo !== 'sqlsrv' || empty($solo_consultas_portables)) {
 $conexion_mysqli = $conexion_mysql;
 $conexion = $conexion_mysql;
 
+function auditoria_primer_administrador(mysqli $conexion): int {
+    $fila = $conexion->query(
+        'SELECT id_usuario FROM usuarios WHERE id_rol = 1 ORDER BY id_usuario ASC LIMIT 1'
+    )->fetch_row();
+    if ($fila === null) {
+        throw new RuntimeException('No hay una cuenta administrativa para registrar la autoría automática.');
+    }
+    return (int) $fila[0];
+}
+
 function sqlserver_conexion() {
     global $base_sqlserver;
     static $conexion_sqlsrv = null;

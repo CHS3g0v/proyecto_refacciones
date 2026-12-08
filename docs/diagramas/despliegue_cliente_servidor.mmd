@@ -1,0 +1,16 @@
+flowchart LR
+    subgraph Clientes["Dispositivos cliente"]
+        L["Laptop · navegador web"]
+        T["Móvil · navegador web"]
+    end
+    subgraph Host["Equipo servidor"]
+        Apache["Apache"]
+        PHP["Intérprete PHP 8.2"]
+        M["MariaDB/MySQL<br/>refacciones_textilnet"]
+        S["Servicio SQL Server<br/>RefaccionesTextilNet"]
+        Apache --> PHP
+        PHP -->|"mysqli · puerto 3306<br/>operación principal"| M
+        PHP -->|"sqlsrv · puerto 1433<br/>lectura portable y<br/>sincronización por lotes"| S
+    end
+    L -->|HTTP sobre IPv4| Apache
+    T -->|HTTP sobre IPv4| Apache

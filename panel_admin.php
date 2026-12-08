@@ -41,7 +41,7 @@ if (!isset($pestanas[$pestana])) {
     $pestana = 'productos';
 }
 $solo_consultas_portables = $pestana === 'auditoria';
-$autor = (int) ($_SESSION['id_usuario'] ?? 1);
+$autor = (int) $_SESSION['id_usuario'];
 $_SESSION['admin_csrf'] ??= bin2hex(random_bytes(32));
 $csrf = $_SESSION['admin_csrf'];
 $mensaje = $_SESSION['admin_mensaje'] ?? '';

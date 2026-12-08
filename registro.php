@@ -41,7 +41,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $conexion->begin_transaction();
                 $transaccion_abierta = true;
                 $sql_cliente = $conexion->prepare('INSERT INTO clientes (RazonSocial_o_Nombre, RFC, IdTipoCliente, IdEstatus, Limite_Credito, creado_por) VALUES (?, NULLIF(?, \'\'), 5, 1, 0.00, ?)');
-                $autor = 1;
+                $autor = auditoria_primer_administrador($conexion);
                 $sql_cliente->bind_param('ssi', $nombre, $rfc, $autor);
                 $sql_cliente->execute();
                 $sql_cliente->close();

@@ -63,7 +63,7 @@ function perfil_eliminar_direccion(mysqli $db, string $tipo, int $id_direccion, 
 }
 
 $id_cliente = (int) ($_SESSION['idCliente'] ?? 0);
-$autor = (int) ($_SESSION['id_usuario'] ?? 1);
+$autor = (int) $_SESSION['id_usuario'];
 $mensaje = $_SESSION['perfil_confirmacion'] ?? '';
 unset($_SESSION['perfil_confirmacion']);
 $aviso_compra = $_SESSION['perfil_aviso_compra'] ?? false;

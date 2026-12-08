@@ -413,7 +413,7 @@ flowchart LR
 
 ## 2.6 Diagrama de despliegue cliente-servidor
 
-El acceso de demostración es HTTP sobre IPv4 entre el navegador y Apache. En la instalación local, el navegador y el servidor pueden ejecutarse en el mismo equipo mediante `localhost`. SQL Server es un servicio separado de XAMPP y se representa en el mismo equipo de práctica, con una conexión de base de datos desde PHP cuando se selecciona el secundario.
+El acceso de demostración es HTTP sobre IPv4 entre el navegador y Apache. En la instalación local, el navegador y el servidor pueden ejecutarse en el mismo equipo mediante `localhost`. SQL Server es un servicio separado de XAMPP y se representa en el mismo equipo de práctica, con una conexión de base de datos desde PHP cuando se selecciona el secundario. Los puertos 3306 y 1433 corresponden al modelo de despliegue por TCP.
 
 ```mermaid
 flowchart LR
@@ -421,21 +421,17 @@ flowchart LR
         L["Laptop · navegador web"]
         T["Móvil · navegador web"]
     end
-    subgraph Host["Equipo servidor de práctica"]
-        subgraph XAMPP["XAMPP"]
-            Apache["Apache · aplicación Refacciones TextilNet"]
-            PHP["Intérprete PHP 8.2 · sesiones"]
-            M["MariaDB/MySQL · refacciones_textilnet"]
-        end
-        S["Servicio SQL Server · RefaccionesTextilNet"]
-        SSMS["SSMS · instalación y verificación de copia"]
+    subgraph Host["Equipo servidor"]
+        Apache["Apache"]
+        PHP["Intérprete PHP 8.2"]
+        M["MariaDB/MySQL<br/>refacciones_textilnet"]
+        S["Servicio SQL Server<br/>RefaccionesTextilNet"]
+        Apache --> PHP
+        PHP -->|"mysqli · puerto 3306<br/>operación principal"| M
+        PHP -->|"sqlsrv · puerto 1433<br/>lectura portable y<br/>sincronización por lotes"| S
     end
     L -->|HTTP sobre IPv4| Apache
     T -->|HTTP sobre IPv4| Apache
-    Apache --> PHP
-    PHP -->|mysqli · operación principal| M
-    PHP -->|sqlsrv · lectura secundaria| S
-    SSMS -->|Conexión local de administración| S
 ```
 
 **Fuentes primarias.** Código de las rutas y auxiliares identificados en los diagramas, `config/conexion.php`, [requisitos y casos de uso](03_AMSI_Requisitos_Casos_Uso.md), [diccionario FBD](01_FBD_Diseno_Diccionario_Normalizacion.md) y [manual de instalación y Hot Swap](02_FBD_Algebra_Relacional_MultiSGBD.md).

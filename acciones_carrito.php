@@ -49,8 +49,8 @@ if ($accion === 'agregar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 
     require_once __DIR__ . '/config/conexion.php';
     $producto = $conexion->execute_query(
-        'SELECT nombre, sku, precio, imagen FROM productos WHERE ID_Producto = ?',
-        [$id]
+        'SELECT nombre, sku, precio, imagen FROM productos WHERE ID_Producto = ? AND categoria <> ?',
+        [$id, PRODUCTOS_CATEGORIA_TALLER]
     )->fetch_assoc();
     if ($producto === null) {
         $_SESSION['carrito_error'] = 'El producto ya no está disponible.';

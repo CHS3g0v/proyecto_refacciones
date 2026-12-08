@@ -5,9 +5,9 @@ require_once __DIR__ . '/includes/productos.php';
 
 $categoria = is_string($_GET['cat'] ?? null) ? $_GET['cat'] : null;
 $categoria_actual = $categoria ?? 'Todos los productos';
-$consulta = 'SELECT ID_Producto, nombre, sku, precio, imagen FROM productos';
-$resultado = $categoria === null ? $conexion->query($consulta)
-    : $conexion->execute_query($consulta . ' WHERE categoria = ?', [$categoria]);
+$consulta = 'SELECT ID_Producto, nombre, sku, precio, imagen FROM productos WHERE categoria <> ?';
+$resultado = $categoria === null ? $conexion->execute_query($consulta, [PRODUCTOS_CATEGORIA_TALLER])
+    : $conexion->execute_query($consulta . ' AND categoria = ?', [PRODUCTOS_CATEGORIA_TALLER, $categoria]);
 $productos = $resultado->fetch_all(MYSQLI_ASSOC);
 $vinculos = producto_vinculos($conexion, array_column($productos, 'ID_Producto'));
 ?>

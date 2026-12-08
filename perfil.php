@@ -80,7 +80,7 @@ $catalogo_direcciones = [];
 $direcciones = ['envio' => [], 'facturacion' => []];
 $direccion_capturada = [];
 $pedidos = [];
-$equipos = $servicios = [];
+$equipos = $servicios = $refacciones_servicio = $tecnicos_servicio = [];
 $compra_elegible = false;
 $_SESSION['perfil_csrf'] ??= bin2hex(random_bytes(32));
 $csrf = $_SESSION['perfil_csrf'];
@@ -260,6 +260,8 @@ try {
         if ($compra_elegible) {
             $equipos = equipos_adquiridos($conexion, $id_cliente);
             $servicios = servicio_ordenes($conexion, $id_cliente);
+            $tecnicos_servicio = servicio_tecnicos_cliente($conexion, $id_cliente);
+            $refacciones_servicio = servicio_refacciones_cliente($conexion, $id_cliente);
         }
     }
 } catch (mysqli_sql_exception $e) {

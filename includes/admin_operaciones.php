@@ -5,6 +5,28 @@ require_once __DIR__ . '/productos.php';
 require_once __DIR__ . '/admin_compras.php';
 require_once __DIR__ . '/servicio.php';
 
+function admin_servicio_refacciones(): array {
+    return consulta_portable(servicio_refacciones_sql() . ' ORDER BY o.ID_OrdenServicio DESC,r.ID_UsoRefaccion DESC');
+}
+
+function admin_servicio_tecnicos(): array {
+    return servicio_agrupar_tecnicos(consulta_portable(servicio_asignaciones_sql() . ' ORDER BY a.ID_Asignacion'));
+}
+
+function admin_servicio_consumir_refaccion(mysqli $db, int $orden, array $datos, int $autor): void {
+    $empleado = compra_entero($datos['ID_Empleado'] ?? null);
+    $horas = $datos['HorasTrabajadas'] ?? '';
+    if (!is_string($horas)) {
+        throw new CompraException('Captura las horas trabajadas como un número.');
+    }
+    $horas = trim($horas);
+    servicio_transaccion($db, static function () use ($db, $orden, $datos, $autor, $empleado, $horas): void {
+        servicio_asignar_tecnico($db, $orden, $empleado, $horas === '' ? '1.50' : $horas, $autor, true);
+        servicio_consumir_refaccion($db, $orden, compra_entero($datos['pieza'] ?? null),
+            compra_entero($datos['cantidad'] ?? null), $autor);
+    }, true);
+}
+
 function admin_texto($valor): string {
     return is_string($valor) && mb_check_encoding($valor, 'UTF-8') ? trim($valor) : '';
 }

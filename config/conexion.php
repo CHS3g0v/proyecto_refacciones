@@ -83,7 +83,7 @@ function sqlserver_consulta_compatible($conexion, string $sql): string {
     if (!$esquema_anterior) {
         return $sql;
     }
-    // Lectura de auditoría en la copia de SQL Server generada antes de la migración.
+    // Lecturas portables en la copia de SQL Server anterior a la normalización de nombres.
     $tabla_facturas = str_contains($sql, 'FROM facturas t');
     return strtr($sql, [
         '.ID_Bitacora' => '.' . strtolower('ID_Bitacora'),
@@ -91,6 +91,18 @@ function sqlserver_consulta_compatible($conexion, string $sql): string {
         '.ID_Cliente' => '.id' . 'Cliente',
         '.ID_Pedido' => $tabla_facturas ? '.Id' . 'Pedido' : '.' . strtolower('ID_Pedido'),
         '.ID_Factura' => '.Id' . 'Factura',
+        '.ID_Equipo' => '.Id' . 'Equipo',
+        '.ID_OrdenServicio' => '.Id' . 'OrdenServicio',
+        '.ID_Asignacion' => '.Id' . 'Asignacion',
+        '.ID_Empleado' => '.Id' . 'Empleado',
+        '.ID_Puesto' => '.Id' . 'Puesto',
+        '.ID_UsoRefaccion' => '.Id' . 'UsoRefaccion',
+        '.ID_Pieza' => '.Id' . 'Pieza',
+        '.ID_Producto' => '.' . strtolower('ID_Producto'),
+        'refacciones_usadas_servicio' => 'refacciones' . 'usadas_servicio',
+        'ordenes_servicio' => 'ordenes' . 'servicio',
+        'equipos_cliente' => 'equipos' . 'cliente',
+        'tecnicos_asignados' => 'tecnicos' . 'asignados',
     ]);
 }
 

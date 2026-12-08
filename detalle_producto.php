@@ -5,8 +5,8 @@ require_once __DIR__ . '/includes/productos.php';
 $ID_Producto = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT);
 $producto = $ID_Producto > 0
     ? $conexion->execute_query(
-        'SELECT ID_Producto, nombre, sku, precio, categoria, descripcion, imagen FROM productos WHERE ID_Producto = ?',
-        [$ID_Producto]
+        'SELECT ID_Producto, nombre, sku, precio, categoria, descripcion, imagen FROM productos WHERE ID_Producto = ? AND categoria <> ?',
+        [$ID_Producto, PRODUCTOS_CATEGORIA_TALLER]
     )->fetch_assoc()
     : null;
 if ($producto === null) {

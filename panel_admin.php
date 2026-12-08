@@ -178,11 +178,8 @@ try {
                         $confirmacion_servicio = 'Asignación de técnico guardada.';
                         break;
                     case 'consumir_refaccion':
-                        servicio_transaccion($conexion, static fn() => servicio_consumir_refaccion(
-                            $conexion, $orden_servicio, compra_entero($_POST['pieza'] ?? null),
-                            compra_entero($_POST['cantidad'] ?? null), $autor
-                        ), true);
-                        $confirmacion_servicio = 'Refacción registrada y descontada del almacén 1.';
+                        admin_servicio_consumir_refaccion($conexion, $orden_servicio, $_POST, $autor);
+                        $confirmacion_servicio = 'Refacción descontada del almacén 1 y horas del técnico registradas.';
                         break;
                     case 'estatus_servicio':
                         servicio_transaccion($conexion, static fn() => servicio_cambiar_estatus(
@@ -267,6 +264,18 @@ try {
         $_SESSION['admin_folio_servicio'] ??= bin2hex(random_bytes(32));
         $folio_servicio = $_SESSION['admin_folio_servicio'];
         $servicio_admin = servicio_admin_datos($conexion, $orden_servicio);
+        try {
+            $tecnicos_servicio = admin_servicio_tecnicos();
+        } catch (RuntimeException $e) {
+            error_log('No se pudieron consultar los técnicos asignados: ' . $e->getMessage());
+            $tecnicos_servicio = null;
+        }
+        try {
+            $consumos_servicio = admin_servicio_refacciones();
+        } catch (RuntimeException $e) {
+            error_log('No se pudieron consultar las refacciones de servicio: ' . $e->getMessage());
+            $consumos_servicio = null;
+        }
     } elseif ($pestana === 'pedidos') {
         $estatus_pedidos = array_column(admin_estatus_pedidos($conexion), 'descripcion', 'ID_EstatusPedido');
         $filtros_pedidos = array_fill_keys(['folio', 'estatus', 'desde', 'hasta'], '');

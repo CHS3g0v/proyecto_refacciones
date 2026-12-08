@@ -1,6 +1,7 @@
 <?php
 include 'config/conexion.php';
 include 'includes/header.php';
+require_once __DIR__ . '/includes/productos.php';
 ?>
 
 <div class="contenedor-busqueda" style="max-width: 1200px; margin: 40px auto; padding: 0 20px;">
@@ -14,10 +15,12 @@ include 'includes/header.php';
     </form>
 
     <?php
-    if (isset($_GET['sku'])) {
-        $sku = $conexion_mysql->real_escape_string($_GET['sku']);
-        $consulta = "SELECT * FROM productos WHERE sku LIKE '%$sku%' OR nombre LIKE '%$sku%'";
-        $resultado = $conexion_mysql->query($consulta);
+    if (is_string($_GET['sku'] ?? null)) {
+        $patron = '%' . $_GET['sku'] . '%';
+        $resultado = $conexion_mysql->execute_query(
+            'SELECT ID_Producto, nombre, sku, precio, imagen FROM productos WHERE categoria <> ? AND (sku LIKE ? OR nombre LIKE ?)',
+            [PRODUCTOS_CATEGORIA_TALLER, $patron, $patron]
+        );
 
         if ($resultado->num_rows > 0) {
             echo '<div class="catalogo-grid">';

@@ -1,5 +1,7 @@
 <?php
 
+const PRODUCTOS_CATEGORIA_TALLER = 'Refacciones para lámparas LED y láser';
+
 function producto_modelo_etiqueta(array $modelo): string {
     $nombre = trim($modelo['Nombre_Modelo'] ?? '');
     $anio = (int) ($modelo['anio_Lanzamiento'] ?? 0);

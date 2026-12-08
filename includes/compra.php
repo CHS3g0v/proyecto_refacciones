@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/inventario.php';
 require_once __DIR__ . '/equipos_adquiridos.php';
+require_once __DIR__ . '/productos.php';
 
 const COMPRA_IVA = 16;
 const COMPRA_ID_IMPUESTO = 1;
@@ -35,7 +36,7 @@ function compra_resumen(mysqli $conexion, array $carrito, bool $bloquear = false
     $articulos = [];
     $subtotal = 0;
     $cantidad_total = 0;
-    $sql = 'SELECT nombre, precio FROM productos WHERE ID_Producto = ?';
+    $sql = 'SELECT nombre, precio FROM productos WHERE ID_Producto = ? AND categoria <> ?';
     if ($bloquear) {
         $sql .= ' LOCK IN SHARE MODE';
     }
@@ -45,7 +46,7 @@ function compra_resumen(mysqli $conexion, array $carrito, bool $bloquear = false
         if ($id === 0 || $cantidad === 0) {
             throw new CompraException('Hay una cantidad inválida. Corrige tu carrito antes de continuar.');
         }
-        $producto = $conexion->execute_query($sql, [$id])->fetch_assoc();
+        $producto = $conexion->execute_query($sql, [$id, PRODUCTOS_CATEGORIA_TALLER])->fetch_assoc();
         if ($producto === null) {
             throw new CompraException('Un producto ya no está disponible. Retíralo del carrito para continuar.');
         }

@@ -108,7 +108,7 @@ if ($comprobante === null) {
                 $selecciones[$campo] = compra_entero($enviado);
                 if (!array_key_exists($selecciones[$campo], $valores)) {
                     throw new CompraException($campo === 'facturacion'
-                        ? 'Elige una dirección de facturación de tu perfil o selecciona No requiero factura.'
+                        ? 'Elige una dirección de facturación de tu perfil o selecciona Sin domicilio fiscal.'
                         : 'Elige tu dirección de envío, una paquetería y un método de pago.');
                 }
             }
@@ -148,7 +148,7 @@ require __DIR__ . '/includes/header.php';
             <h2 role="status">Compra confirmada</h2>
             <dl class="checkout-importes">
                 <div><dt>Número de pedido</dt><dd><?= checkout_h($comprobante['pedido']) ?></dd></div>
-                <div><dt>Factura</dt><dd><?= checkout_h($comprobante['factura'] ?? 'No solicitada') ?></dd></div>
+                <div><dt>Folio de factura interna</dt><dd><?= checkout_h($comprobante['factura'] ?? 'Sin folio') ?></dd></div>
                 <div><dt>Folio de seguimiento interno</dt><dd><?= checkout_h($comprobante['guia']) ?></dd></div>
                 <div><dt>Total registrado</dt><dd><?= checkout_dinero($comprobante['total']) ?></dd></div>
             </dl>
@@ -203,7 +203,7 @@ require __DIR__ . '/includes/header.php';
                                     <label for="checkout-<?= $campo ?>"><?= $nombre_campo ?></label>
                                     <select id="checkout-<?= $campo ?>" name="<?= $campo ?>"<?= $campo === 'facturacion' ? '' : ' required' ?>>
                                         <?php if ($campo === 'facturacion'): ?>
-                                            <option value=""<?= !isset($selecciones[$campo]) ? ' selected' : '' ?>>No requiero factura (opcional)</option>
+                                            <option value=""<?= !isset($selecciones[$campo]) ? ' selected' : '' ?>>Sin domicilio fiscal</option>
                                         <?php else: ?>
                                             <option value="">Selecciona una opción</option>
                                         <?php endif; ?>
@@ -213,6 +213,7 @@ require __DIR__ . '/includes/header.php';
                                     </select>
                                 </div>
                             <?php endforeach; ?>
+                            <p>La compra genera un folio interno de factura. Para incluir tu domicilio fiscal, registra también tu RFC en Mi perfil.</p>
                             <p>Compra de demostración. Aquí no se realiza un cobro real.</p>
                             <button type="submit" class="btn-formulario">Confirmar compra</button>
                         </form>

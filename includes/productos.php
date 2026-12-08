@@ -1,5 +1,11 @@
 <?php
 
+function producto_modelo_etiqueta(array $modelo): string {
+    $nombre = trim($modelo['Nombre_Modelo'] ?? '');
+    $anio = (int) ($modelo['anio_Lanzamiento'] ?? 0);
+    return $nombre !== '' && $anio > 0 ? "$nombre ($anio)" : $nombre;
+}
+
 function producto_ficha(array $producto, array $vinculos = []): array {
     $nombre = trim($producto['nombre']);
     $respaldo = '';
@@ -15,11 +21,12 @@ function producto_ficha(array $producto, array $vinculos = []): array {
         return array_values(array_unique(array_filter($nombres, static fn($nombre) => $nombre !== '')));
     };
     $marcas = $nombres_unicos('Nombre_Marca');
+    $modelos = array_filter(array_map('producto_modelo_etiqueta', $vinculos), static fn($modelo) => $modelo !== '');
 
     return [
         'nombre_limpio' => $nombre,
         'marca' => $marcas === [] ? $respaldo : implode(', ', $marcas),
-        'modelos' => $nombres_unicos('Nombre_Modelo'),
+        'modelos' => array_values(array_unique($modelos)),
     ];
 }
 
@@ -29,7 +36,7 @@ function producto_vinculos(mysqli $db, array $ids): array {
     }
     $marcadores = implode(', ', array_fill(0, count($ids), '?'));
     $filas = $db->execute_query(
-        "SELECT c.Id_Pieza, b.Nombre_Marca, m.Nombre_Modelo FROM compatibilidad_pieza_modelo c
+        "SELECT c.Id_Pieza, b.Nombre_Marca, m.Nombre_Modelo, m.anio_Lanzamiento FROM compatibilidad_pieza_modelo c
          JOIN modelos_maquina m ON m.Id_ModeloMaquina = c.Id_ModeloMaquina
          LEFT JOIN marcas_maquinas b ON b.Id_MarcaMaquina = m.Id_MarcaMaquina
          WHERE c.Id_Pieza IN ($marcadores)

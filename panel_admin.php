@@ -34,7 +34,8 @@ function admin_tabla(array $titulos, array $filas): void {
     <?php
 }
 
-$pestanas = ['productos' => 'Productos', 'inventario' => 'Inventario', 'empleados' => 'Empleados', 'pedidos' => 'Pedidos', 'auditoria' => 'Auditoría y Bitácora'];
+$pestanas = ['productos' => 'Productos', 'inventario' => 'Inventario', 'empleados' => 'Empleados', 'pedidos' => 'Pedidos',
+    'compras' => 'Compras y Proveedores', 'servicio' => 'Servicio Técnico', 'auditoria' => 'Auditoría y Bitácora'];
 $motores_lectura = ['mysql' => 'MariaDB (MySQL)', 'sqlsrv' => 'SQL Server'];
 $pestana = admin_texto($_GET['tab'] ?? null);
 if (!isset($pestanas[$pestana])) {
@@ -53,6 +54,9 @@ $producto = null;
 $vinculos = [];
 $empleado_id = $pestana === 'empleados' && array_key_exists('editar', $_GET)
     ? admin_empleado_id($_GET['editar']) : null;
+$orden_compra = compra_entero($_GET['orden'] ?? null);
+$cuenta_compra = compra_entero($_GET['cuenta'] ?? null);
+$orden_servicio = compra_entero($_GET['orden'] ?? null);
 
 try {
     require_once __DIR__ . '/config/conexion.php';
@@ -113,6 +117,88 @@ try {
                 header('Location: panel_admin.php?tab=empleados&editar=' . $id, true, 303);
                 exit;
             }
+            if ($pestana === 'compras') {
+                $destino = 'panel_admin.php?tab=compras';
+                switch ($_POST['accion'] ?? '') {
+                    case 'emitir_orden':
+                        $folio_captura = $_POST['folio_captura'] ?? null;
+                        if (!is_string($folio_captura) || !isset($_SESSION['admin_folio_compra'])
+                            || !hash_equals($_SESSION['admin_folio_compra'], $folio_captura)) {
+                            throw new CompraException('Recarga el formulario para emitir una nueva orden.');
+                        }
+                        $id = admin_compras_emitir($conexion, $_POST, $autor);
+                        unset($_SESSION['admin_folio_compra']);
+                        $_SESSION['admin_mensaje'] = "Orden #$id emitida y cuenta por pagar registrada.";
+                        $destino .= '&orden=' . $id . '#recepcion-compra';
+                        break;
+                    case 'recibir_orden':
+                        $id = admin_compras_recibir($conexion, $_POST, $autor);
+                        $_SESSION['admin_mensaje'] = "Recepción #$id registrada e inventario actualizado.";
+                        $destino .= '#ordenes-compra';
+                        break;
+                    case 'guardar_tipo_cambio':
+                        admin_compras_guardar_cambio($conexion, $_POST, $autor);
+                        $_SESSION['admin_mensaje'] = 'Tipo de cambio del día guardado.';
+                        $destino .= '#tipos-cambio';
+                        break;
+                    case 'pagar_proveedor':
+                        $id = admin_compras_pagar($conexion, $_POST, $autor);
+                        $_SESSION['admin_mensaje'] = "Pago #$id registrado.";
+                        $destino .= '&cuenta=' . compra_entero($_POST['cuenta'] ?? null) . '#pagos-proveedor';
+                        break;
+                    default:
+                        http_response_code(400);
+                        throw new CompraException('Selecciona una operación de compras válida.');
+                }
+                header('Location: ' . $destino, true, 303);
+                exit;
+            }
+            if ($pestana === 'servicio') {
+                $folio = $_POST['folio_servicio'] ?? null;
+                if (!is_string($folio) || !isset($_SESSION['admin_folio_servicio'])
+                    || !hash_equals($_SESSION['admin_folio_servicio'], $folio)) {
+                    throw new CompraException('Recarga el formulario de servicio antes de registrar otro cambio.');
+                }
+                $orden_servicio = compra_entero($_POST['orden'] ?? null);
+                $accion_servicio = $_POST['accion'] ?? '';
+                switch ($accion_servicio) {
+                    case 'crear_servicio':
+                        $orden_servicio = servicio_transaccion($conexion, static fn() => servicio_crear_orden(
+                            $conexion, compra_entero($_POST['equipo'] ?? null), compra_entero($_POST['tipo_servicio'] ?? null),
+                            admin_texto($_POST['entrega'] ?? null), admin_texto($_POST['falla'] ?? null),
+                            admin_texto($_POST['mano_obra'] ?? null), $autor
+                        ));
+                        $confirmacion_servicio = "Orden de servicio #$orden_servicio creada.";
+                        break;
+                    case 'asignar_tecnico':
+                        servicio_transaccion($conexion, static fn() => servicio_asignar_tecnico(
+                            $conexion, $orden_servicio, compra_entero($_POST['tecnico'] ?? null),
+                            admin_texto($_POST['horas'] ?? null), $autor
+                        ), true);
+                        $confirmacion_servicio = 'Asignación de técnico guardada.';
+                        break;
+                    case 'consumir_refaccion':
+                        servicio_transaccion($conexion, static fn() => servicio_consumir_refaccion(
+                            $conexion, $orden_servicio, compra_entero($_POST['pieza'] ?? null),
+                            compra_entero($_POST['cantidad'] ?? null), $autor
+                        ), true);
+                        $confirmacion_servicio = 'Refacción registrada y descontada del almacén 1.';
+                        break;
+                    case 'estatus_servicio':
+                        servicio_transaccion($conexion, static fn() => servicio_cambiar_estatus(
+                            $conexion, $orden_servicio, compra_entero($_POST['estatus_servicio'] ?? null), $autor
+                        ));
+                        $confirmacion_servicio = 'Estatus de servicio guardado.';
+                        break;
+                    default:
+                        http_response_code(400);
+                        throw new CompraException('Selecciona una operación de servicio válida.');
+                }
+                unset($_SESSION['admin_folio_servicio']);
+                $_SESSION['admin_mensaje'] = $confirmacion_servicio;
+                header('Location: panel_admin.php?tab=servicio&orden=' . $orden_servicio . '#orden-seleccionada', true, 303);
+                exit;
+            }
             http_response_code(405);
             $error = 'La auditoría y la bitácora son de solo lectura.';
         } catch (CompraException $e) {
@@ -130,7 +216,7 @@ try {
         $vinculos_productos = producto_vinculos($conexion, array_column($productos, 'id_producto'));
         $categorias = $conexion->query("SELECT DISTINCT categoria FROM productos WHERE categoria <> '' ORDER BY categoria")->fetch_all(MYSQLI_ASSOC);
         $modelos = $conexion->query(
-            'SELECT b.Id_MarcaMaquina, b.Nombre_Marca, m.Id_ModeloMaquina, m.Nombre_Modelo
+            'SELECT b.Id_MarcaMaquina, b.Nombre_Marca, m.Id_ModeloMaquina, m.Nombre_Modelo, m.anio_Lanzamiento
              FROM marcas_maquinas b JOIN modelos_maquina m ON m.Id_MarcaMaquina = b.Id_MarcaMaquina
              ORDER BY b.Nombre_Marca, m.Nombre_Modelo'
         );
@@ -173,6 +259,14 @@ try {
                 $datos_empleado[$campo] = admin_texto($_POST[$campo] ?? null);
             }
         }
+    } elseif ($pestana === 'compras') {
+        $_SESSION['admin_folio_compra'] ??= bin2hex(random_bytes(32));
+        $folio_compra = $_SESSION['admin_folio_compra'];
+        $compras = admin_compras_datos($conexion, $orden_compra, $cuenta_compra);
+    } elseif ($pestana === 'servicio') {
+        $_SESSION['admin_folio_servicio'] ??= bin2hex(random_bytes(32));
+        $folio_servicio = $_SESSION['admin_folio_servicio'];
+        $servicio_admin = servicio_admin_datos($conexion, $orden_servicio);
     } elseif ($pestana === 'pedidos') {
         $estatus_pedidos = array_column(admin_estatus_pedidos($conexion), 'descripcion', 'id_estatus_pedido');
         $filtros_pedidos = array_fill_keys(['folio', 'estatus', 'desde', 'hasta'], '');
@@ -312,14 +406,14 @@ require __DIR__ . '/includes/header.php';
                         <?php foreach ($marcas as $marca): ?>
                             <optgroup label="<?= admin_h($marca['nombre']) ?>">
                                 <?php foreach ($marca['modelos'] as $modelo): ?>
-                                    <option value="<?= (int) $modelo['Id_ModeloMaquina'] ?>"><?= admin_h($modelo['Nombre_Modelo'] ?? $modelo['Id_ModeloMaquina']) ?></option>
+                                    <option value="<?= (int) $modelo['Id_ModeloMaquina'] ?>"><?= admin_h(producto_modelo_etiqueta($modelo) ?: $modelo['Id_ModeloMaquina']) ?></option>
                                 <?php endforeach; ?>
                             </optgroup>
                         <?php endforeach; ?>
                     </select>
                     <?php if ($vinculos !== []): ?>
                         <p>Compatibilidades actuales: <?= admin_h(implode(', ', array_map(
-                            static fn($fila) => trim(($fila['Nombre_Marca'] ?? '') . ' ' . ($fila['Nombre_Modelo'] ?? '')), $vinculos
+                            static fn($fila) => trim(($fila['Nombre_Marca'] ?? '') . ' ' . producto_modelo_etiqueta($fila)), $vinculos
                         ))) ?></p>
                     <?php endif; ?>
                 </div>
@@ -334,6 +428,11 @@ require __DIR__ . '/includes/header.php';
                         value="<?= admin_h(admin_texto($_POST['modelo_nuevo'] ?? null)) ?>">
                 </div>
                 <p id="compatibilidad-ayuda" class="admin-ancho">Si completas ambos campos, se usará ese modelo en lugar del seleccionado arriba.</p>
+                <div class="grupo-input">
+                    <label for="anio-lanzamiento">Año de lanzamiento (opcional)</label>
+                    <input id="anio-lanzamiento" name="anio_lanzamiento" type="number" min="1900" max="<?= (int) date('Y') ?>"
+                        value="<?= admin_h(admin_texto($_POST['anio_lanzamiento'] ?? null)) ?>">
+                </div>
 
                 <button class="btn-formulario admin-ancho" type="submit">Guardar producto</button>
                 <?php if ($producto !== null): ?><a href="panel_admin.php?tab=productos" style="display: inline-block; margin-top: 15px; color:  #0033a0; text-decoration: none; font-size: 14px;">Agregar otro producto</a>
@@ -477,6 +576,10 @@ require __DIR__ . '/includes/header.php';
                 </div>
             <?php endif; ?>
         </section>
+    <?php elseif ($datos_listos && $pestana === 'compras'): ?>
+        <?php require __DIR__ . '/includes/admin_compras_vista.php'; ?>
+    <?php elseif ($datos_listos && $pestana === 'servicio'): ?>
+        <?php require __DIR__ . '/includes/admin_servicio_vista.php'; ?>
     <?php elseif ($datos_listos && $pestana === 'pedidos'): ?>
         <?php if ($pedido !== null): ?>
             <p><a class="btn-regresar" href="<?= admin_h($url_pedidos) ?>">Volver a pedidos</a></p>
@@ -536,12 +639,14 @@ require __DIR__ . '/includes/header.php';
             <section class="tarjeta-formulario admin-seccion">
                 <h2 class="titulo-formulario">Facturación y pago</h2>
                 <?php if ($pedido['IdFactura'] === null): ?>
-                    <p><strong>Factura:</strong> No solicitada</p>
+                    <p>Sin factura registrada.</p>
                 <?php else: ?>
                     <dl class="checkout-importes">
                         <div><dt>Factura</dt><dd>Folio #<?= (int) $pedido['IdFactura'] ?></dd></div>
                         <div><dt>Fecha de facturación</dt><dd><?= admin_h($pedido['Fecha_Facturacion'] ?? '—') ?></dd></div>
                         <div><dt>Subtotal de factura</dt><dd><?= admin_h(admin_pedido_mxn($pedido['subtotal_factura']) ?? '—') ?></dd></div>
+                        <div><dt>Impuesto aplicado</dt><dd><?= admin_h($pedido['impuesto_factura'] ?? '—') ?></dd></div>
+                        <div><dt>Total de la compra</dt><dd><?= admin_h(admin_pedido_mxn($pedido['total'])) ?></dd></div>
                         <div><dt>Estatus de factura</dt><dd><?= admin_h($pedido['estatus_factura'] ?? '—') ?></dd></div>
                     </dl>
                 <?php endif; ?>
@@ -623,7 +728,7 @@ require __DIR__ . '/includes/header.php';
                                         }; ?>
                                         <span class="perfil-aviso" style="display: inline-block; padding: 4px 8px; margin: 0;<?= $color_estatus ?>"><?= admin_h($fila['estatus']) ?></span>
                                     </td>
-                                    <td><?= $fila['IdFactura'] === null ? 'No solicitada' : 'Folio #' . (int) $fila['IdFactura'] ?></td>
+                                    <td><?= $fila['IdFactura'] === null ? 'Sin factura' : 'Folio #' . (int) $fila['IdFactura'] ?></td>
                                     <td>
                                         <?= $fila['Id_Guia'] === null ? 'Sin guía' : 'Guía #' . (int) $fila['Id_Guia'] ?>
                                         <?php if ((int) $fila['total_guias'] > 1): ?>

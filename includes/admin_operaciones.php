@@ -2,6 +2,8 @@
 
 require_once __DIR__ . '/compra.php';
 require_once __DIR__ . '/productos.php';
+require_once __DIR__ . '/admin_compras.php';
+require_once __DIR__ . '/servicio.php';
 
 function admin_texto($valor): string {
     return is_string($valor) && mb_check_encoding($valor, 'UTF-8') ? trim($valor) : '';
@@ -37,8 +39,16 @@ function admin_subir_imagen(array $archivo): ?string {
     return $nombre;
 }
 
+function admin_actualizar_anio_modelo(mysqli $db, int $modelo, int $anio, int $autor): void {
+    $db->execute_query(
+        'UPDATE modelos_maquina SET anio_Lanzamiento = ?, modificado_por = ?
+         WHERE Id_ModeloMaquina = ? AND NOT (anio_Lanzamiento <=> ?)',
+        [$anio, $autor, $modelo, $anio]
+    );
+}
+
 // Se llama dentro de la transacción y con el bloqueo del catálogo adquirido.
-function admin_modelo_por_nombre(mysqli $db, string $marca, string $modelo, int $autor): int {
+function admin_modelo_por_nombre(mysqli $db, string $marca, string $modelo, ?int $anio, int $autor): int {
     $id_marca = $db->execute_query(
         'SELECT Id_MarcaMaquina FROM marcas_maquinas WHERE TRIM(Nombre_Marca) = ? ORDER BY Id_MarcaMaquina LIMIT 1 FOR UPDATE',
         [$marca]
@@ -60,7 +70,11 @@ function admin_modelo_por_nombre(mysqli $db, string $marca, string $modelo, int 
         [$marca_id, $modelo]
     )->fetch_row();
     if ($id_modelo !== null) {
-        return (int) $id_modelo[0];
+        $modelo_id = (int) $id_modelo[0];
+        if ($anio !== null) {
+            admin_actualizar_anio_modelo($db, $modelo_id, $anio, $autor);
+        }
+        return $modelo_id;
     }
 
     $ultimo = $db->query('SELECT Id_ModeloMaquina FROM modelos_maquina ORDER BY Id_ModeloMaquina DESC LIMIT 1 FOR UPDATE')->fetch_row();
@@ -69,8 +83,9 @@ function admin_modelo_por_nombre(mysqli $db, string $marca, string $modelo, int 
         throw new CompraException('El catálogo de modelos llegó a su límite de folios.');
     }
     $db->execute_query(
-        'INSERT INTO modelos_maquina (Id_ModeloMaquina, Id_MarcaMaquina, Nombre_Modelo, creado_por) VALUES (?, ?, ?, ?)',
-        [$modelo_id, $marca_id, $modelo, $autor]
+        'INSERT INTO modelos_maquina (Id_ModeloMaquina, Id_MarcaMaquina, Nombre_Modelo, anio_Lanzamiento, creado_por)
+         VALUES (?, ?, ?, ?, ?)',
+        [$modelo_id, $marca_id, $modelo, $anio, $autor]
     );
     return $modelo_id;
 }
@@ -90,6 +105,8 @@ function admin_guardar_producto(mysqli $db, array $datos, array $archivo, int $a
     $marca_nueva = admin_texto($datos['marca_nueva'] ?? null);
     $modelo_nuevo = admin_texto($datos['modelo_nuevo'] ?? null);
     $modelo_por_nombre = $marca_nueva !== '' || $modelo_nuevo !== '';
+    $anio_capturado = admin_texto($datos['anio_lanzamiento'] ?? null);
+    $anio = $anio_capturado === '' ? null : compra_entero($anio_capturado);
     $imagen = admin_texto($datos['imagen_existente'] ?? null);
     if ($nombre === '' || mb_strlen($nombre) > 150 || mb_strlen($sku) > 50 || $descripcion === '' || strlen($descripcion) > 65535) {
         throw new CompraException('Revisa el nombre, el SKU y la descripción del producto.');
@@ -104,6 +121,9 @@ function admin_guardar_producto(mysqli $db, array $datos, array $archivo, int $a
     }
     if ($modelo_por_nombre && ($marca_nueva === '' || $modelo_nuevo === '' || mb_strlen($marca_nueva) > 100 || mb_strlen($modelo_nuevo) > 100)) {
         throw new CompraException('Completa la marca y el modelo con hasta 100 caracteres cada uno.');
+    }
+    if ($anio !== null && ($anio < 1900 || $anio > (int) date('Y') || (!$modelo_por_nombre && $modelo === 0))) {
+        throw new CompraException('Elige o captura un modelo y registra un año entre 1900 y el año actual.');
     }
     if (!$modelo_por_nombre && $modelo === 0 && ($datos['modelo'] ?? '') !== '') {
         throw new CompraException('El modelo compatible seleccionado no es válido.');
@@ -139,7 +159,9 @@ function admin_guardar_producto(mysqli $db, array $datos, array $archivo, int $a
             }
         }
         if ($modelo_por_nombre) {
-            $modelo = admin_modelo_por_nombre($db, $marca_nueva, $modelo_nuevo, $autor);
+            $modelo = admin_modelo_por_nombre($db, $marca_nueva, $modelo_nuevo, $anio, $autor);
+        } elseif ($anio !== null) {
+            admin_actualizar_anio_modelo($db, $modelo, $anio, $autor);
         }
 
         $ficha_anterior = $anterior === null ? null : producto_ficha($anterior);
@@ -257,6 +279,44 @@ function admin_eliminar_producto(mysqli $db, int $id_producto): void {
     }
 }
 
+// Usar dentro de una transacción y con el bloqueo de folios de inventario adquirido.
+function admin_sumar_entrada(mysqli $db, int $producto, int $almacen, int $cantidad, string $observaciones, int $autor): void {
+    $fila = $db->execute_query(
+        'SELECT Id_Inventario, Cantidad_Actual FROM inventario_fisico WHERE Id_Pieza = ? AND Id_Almacen = ? FOR UPDATE',
+        [$producto, $almacen]
+    )->fetch_assoc();
+    $nuevo_total = (int) ($fila['Cantidad_Actual'] ?? 0) + $cantidad;
+    if ($nuevo_total > COMPRA_CANTIDAD_MAXIMA) {
+        throw new CompraException('La entrada supera el límite de existencias del almacén.');
+    }
+
+    if ($fila === null) {
+        $ultimo = $db->query('SELECT Id_Inventario FROM inventario_fisico ORDER BY Id_Inventario DESC LIMIT 1 FOR UPDATE')->fetch_row();
+        $id = (int) ($ultimo[0] ?? 0) + 1;
+        if ($id > COMPRA_CANTIDAD_MAXIMA) {
+            throw new CompraException('El inventario llegó a su límite de folios.');
+        }
+        $db->execute_query(
+            'INSERT INTO inventario_fisico (Id_Inventario, Id_Pieza, Id_Almacen, Cantidad_Actual, creado_por)
+             VALUES (?, ?, ?, ?, ?)', [$id, $producto, $almacen, $nuevo_total, $autor]
+        );
+    } else {
+        $db->execute_query('UPDATE inventario_fisico SET Cantidad_Actual = ?, modificado_por = ? WHERE Id_Inventario = ?',
+            [$nuevo_total, $autor, $fila['Id_Inventario']]);
+    }
+    $ultimo = $db->query(
+        'SELECT Id_Movimiento FROM historial_movimientos_inventario ORDER BY Id_Movimiento DESC LIMIT 1 FOR UPDATE'
+    )->fetch_row();
+    $movimiento = (int) ($ultimo[0] ?? 0) + 1;
+    if ($movimiento > COMPRA_CANTIDAD_MAXIMA) {
+        throw new CompraException('El historial llegó a su límite de folios.');
+    }
+    $db->execute_query(
+        'INSERT INTO historial_movimientos_inventario (Id_Movimiento, Id_Pieza, Id_TipoMovimiento, Cantidad, Fecha_Movimiento, Observaciones, creado_por)
+         VALUES (?, ?, 1, ?, NOW(), ?, ?)', [$movimiento, $producto, $cantidad, $observaciones, $autor]
+    );
+}
+
 function admin_entrada(mysqli $db, int $producto, int $almacen, int $cantidad, string $notas, int $autor): void {
     if ($producto === 0 || $almacen === 0 || $cantidad === 0) {
         throw new CompraException('Elige un producto y un almacén, e ingresa una cantidad entera positiva.');
@@ -275,41 +335,7 @@ function admin_entrada(mysqli $db, int $producto, int $almacen, int $cantidad, s
                 || $db->execute_query('SELECT 1 FROM almacenes WHERE Id_Almacen = ?', [$almacen])->num_rows === 0) {
                 throw new CompraException('El producto o el almacén ya no existe.');
             }
-            $fila = $db->execute_query(
-                'SELECT Id_Inventario, Cantidad_Actual FROM inventario_fisico WHERE Id_Pieza = ? AND Id_Almacen = ? FOR UPDATE',
-                [$producto, $almacen]
-            )->fetch_assoc();
-            $nuevo_total = (int) ($fila['Cantidad_Actual'] ?? 0) + $cantidad;
-            if ($nuevo_total > COMPRA_CANTIDAD_MAXIMA) {
-                throw new CompraException('La entrada supera el límite de existencias del almacén.');
-            }
-
-            if ($fila === null) {
-                $ultimo = $db->query('SELECT Id_Inventario FROM inventario_fisico ORDER BY Id_Inventario DESC LIMIT 1 FOR UPDATE')->fetch_row();
-                $id = (int) ($ultimo[0] ?? 0) + 1;
-                if ($id > COMPRA_CANTIDAD_MAXIMA) {
-                    throw new CompraException('El inventario llegó a su límite de folios.');
-                }
-                $db->execute_query(
-                    'INSERT INTO inventario_fisico (Id_Inventario, Id_Pieza, Id_Almacen, Cantidad_Actual, creado_por)
-                     VALUES (?, ?, ?, ?, ?)', [$id, $producto, $almacen, $nuevo_total, $autor]
-                );
-            } else {
-                $db->execute_query('UPDATE inventario_fisico SET Cantidad_Actual = ?, modificado_por = ? WHERE Id_Inventario = ?',
-                    [$nuevo_total, $autor, $fila['Id_Inventario']]);
-            }
-            $ultimo = $db->query(
-                'SELECT Id_Movimiento FROM historial_movimientos_inventario ORDER BY Id_Movimiento DESC LIMIT 1 FOR UPDATE'
-            )->fetch_row();
-            $movimiento = (int) ($ultimo[0] ?? 0) + 1;
-            if ($movimiento > COMPRA_CANTIDAD_MAXIMA) {
-                throw new CompraException('El historial llegó a su límite de folios.');
-            }
-            // 1 = Entrada por compra, de acuerdo con tipos_movimiento_inventario.
-            $db->execute_query(
-                'INSERT INTO historial_movimientos_inventario (Id_Movimiento, Id_Pieza, Id_TipoMovimiento, Cantidad, Fecha_Movimiento, Observaciones, creado_por)
-                 VALUES (?, ?, 1, ?, NOW(), ?, ?)', [$movimiento, $producto, $cantidad, $observaciones, $autor]
-            );
+            admin_sumar_entrada($db, $producto, $almacen, $cantidad, $observaciones, $autor);
             $db->commit();
         } catch (Throwable $e) {
             $db->rollback();
@@ -495,12 +521,14 @@ function admin_detalle_pedido(mysqli $db, int $id): ?array {
         'SELECT p.id_pedido, p.fecha, c.RazonSocial_o_Nombre AS cliente, c.RFC,
                 u.nombre AS comprador, u.correo, ep.descripcion AS estatus, p.subtotal, p.total,
                 p.creado_por, p.fecha_creacion, p.modificado_por, p.fecha_modificacion,
-                f.IdFactura, f.Fecha_Facturacion, f.SubTotal AS subtotal_factura, ef.descripcion AS estatus_factura
+                f.IdFactura, f.Fecha_Facturacion, f.SubTotal AS subtotal_factura, ef.descripcion AS estatus_factura,
+                i.Nombre_Impuesto AS impuesto_factura
          FROM pedidos p
          INNER JOIN clientes c ON c.idCliente = p.idCliente
          INNER JOIN usuarios u ON u.id_usuario = p.id_usuario AND u.idCliente = p.idCliente
          INNER JOIN estatus_pedidos ep ON ep.id_estatus_pedido = p.id_estatus_pedido
          LEFT JOIN facturas f ON f.IdPedido = p.id_pedido AND f.idCliente = p.idCliente
+         LEFT JOIN impuestos i ON i.IdImpuesto = f.idImpuesto
          LEFT JOIN estatus_financiero ef ON ef.id_estatus_financiero = f.IdEstatus
          WHERE p.id_pedido = ?',
         [$id]

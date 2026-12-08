@@ -7,6 +7,7 @@ if ((int) ($_SESSION['id_rol'] ?? 0) !== 2 || !isset($_SESSION['id_usuario'], $_
 }
 
 require_once __DIR__ . '/includes/compra.php';
+require_once __DIR__ . '/includes/servicio.php';
 
 function perfil_h($valor): string {
     return htmlspecialchars((string) $valor, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
@@ -78,6 +79,8 @@ $colonias = [];
 $catalogo_direcciones = [];
 $direcciones = ['envio' => [], 'facturacion' => []];
 $direccion_capturada = [];
+$pedidos = [];
+$equipos = $servicios = $modelos_equipo = $captura_equipo = [];
 $_SESSION['perfil_csrf'] ??= bin2hex(random_bytes(32));
 $csrf = $_SESSION['perfil_csrf'];
 
@@ -140,6 +143,21 @@ try {
             if (!hash_equals($csrf, perfil_texto_post('csrf'))) {
                 http_response_code(403);
                 $error = 'El formulario ya no es válido. Recarga la página e inténtalo de nuevo.';
+            } elseif ($accion === 'registrar_equipo') {
+                $marca = compra_entero($_POST['marca_equipo'] ?? null);
+                $modelo = compra_entero($_POST['modelo_equipo'] ?? null);
+                $serie = perfil_texto_post('numero_serie');
+                $captura_equipo = ['marca' => $marca, 'modelo' => $modelo, 'serie' => $serie];
+                try {
+                    servicio_transaccion($conexion, static fn() => servicio_registrar_equipo(
+                        $conexion, $id_cliente, $marca, $modelo, $serie, $autor
+                    ));
+                    $_SESSION['perfil_confirmacion'] = 'Equipo registrado.';
+                    header('Location: perfil.php#mis-equipos', true, 303);
+                    exit;
+                } catch (CompraException $e) {
+                    $error = $e->getMessage();
+                }
             } elseif ($accion === 'fiscales') {
                 $razon = perfil_texto_post('razon_social');
                 $rfc = mb_strtoupper(perfil_texto_post('rfc'), 'UTF-8');
@@ -242,6 +260,19 @@ try {
             $direcciones[$direccion['tipo']][] = $direccion;
         }
         $consulta->close();
+
+        $pedidos = $conexion->execute_query(
+            'SELECT p.id_pedido, p.fecha, p.total, f.IdFactura, i.Nombre_Impuesto
+             FROM pedidos p
+             LEFT JOIN facturas f ON f.IdPedido = p.id_pedido AND f.idCliente = p.idCliente
+             LEFT JOIN impuestos i ON i.IdImpuesto = f.idImpuesto
+             WHERE p.idCliente = ? AND p.id_usuario = ?
+             ORDER BY p.id_pedido DESC',
+            [$id_cliente, $autor]
+        )->fetch_all(MYSQLI_ASSOC);
+        $equipos = servicio_equipos($conexion, $id_cliente);
+        $servicios = servicio_ordenes($conexion, $id_cliente);
+        $modelos_equipo = servicio_modelos($conexion);
     }
 } catch (mysqli_sql_exception $e) {
     error_log(sprintf('Error en perfil de cliente (MySQL %d, %s:%d)', $e->getCode(), basename($e->getFile()), $e->getLine()));
@@ -391,6 +422,32 @@ require __DIR__ . '/includes/header.php';
                 </section>
             <?php endforeach; ?>
         </div>
+        <section class="tarjeta-formulario admin-seccion" id="historial-pedidos" style="margin-top: 20px;">
+            <h2 class="titulo-formulario">Historial de pedidos</h2>
+            <?php if ($pedidos === []): ?>
+                <p>Aún no tienes pedidos registrados.</p>
+            <?php else: ?>
+                <div class="checkout-tabla-scroll">
+                    <table class="checkout-tabla">
+                        <thead>
+                            <tr><th>Pedido</th><th>Fecha</th><th>Factura interna</th><th>Impuesto aplicado</th><th>Total</th></tr>
+                        </thead>
+                        <tbody>
+                        <?php foreach ($pedidos as $pedido): ?>
+                            <tr>
+                                <td>#<?= (int) $pedido['id_pedido'] ?></td>
+                                <td><?= perfil_h($pedido['fecha']) ?></td>
+                                <td><?= $pedido['IdFactura'] === null ? 'Sin factura' : '#' . (int) $pedido['IdFactura'] ?></td>
+                                <td><?= perfil_h($pedido['Nombre_Impuesto'] ?? '—') ?></td>
+                                <td>$<?= number_format((float) $pedido['total'], 2) ?> MXN</td>
+                            </tr>
+                        <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            <?php endif; ?>
+        </section>
+        <?php require __DIR__ . '/includes/perfil_equipos.php'; ?>
     <?php endif; ?>
 </main>
 <?php if ($cliente !== null && $catalogo_direcciones !== []): ?>

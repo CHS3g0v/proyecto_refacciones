@@ -3,6 +3,7 @@
 require_once __DIR__ . '/inventario.php';
 
 const COMPRA_IVA = 16;
+const COMPRA_ID_IMPUESTO = 1;
 const COMPRA_ENVIO = 15000;
 const COMPRA_UMBRAL_ENVIO_GRATIS = 50000;
 const COMPRA_IMPORTE_MAXIMO = 9999999999;
@@ -94,10 +95,19 @@ function compra_perfil_listo(mysqli $conexion, int $cliente): bool {
         && (int) $datos['tiene_envio'] === 1;
 }
 
+function compra_insertar_factura(mysqli $conexion, int $pedido, int $cliente, ?int $direccion, string $subtotal, int $usuario): int {
+    $conexion->execute_query(
+        'INSERT INTO facturas (IdPedido, idCliente, idImpuesto, Fecha_Facturacion, IdDireccion_Facturacion, SubTotal, IdEstatus, creado_por)
+         VALUES (?, ?, ?, NOW(), ?, ?, 5, ?)',
+        [$pedido, $cliente, COMPRA_ID_IMPUESTO, $direccion, $subtotal, $usuario]
+    );
+    return (int) $conexion->insert_id;
+}
+
 function compra_registrar(mysqli $conexion, array $carrito, int $usuario, int $cliente,
     int $direccion_envio, ?int $direccion_factura, int $metodo, int $paqueteria, string $huella): array
 {
-    $solicita_factura = $direccion_factura !== null && $direccion_factura !== 0;
+    $direccion_factura = $direccion_factura ?: null;
     // Id_Movimiento es una PK manual. El bloqueo se mantiene hasta confirmar o revertir los folios usados.
     if (!inventario_bloquear_folios($conexion)) {
         throw new CompraException('El inventario está ocupado. Intenta confirmar la compra de nuevo.');
@@ -112,7 +122,7 @@ function compra_registrar(mysqli $conexion, array $carrito, int $usuario, int $c
             if (!compra_perfil_listo($conexion, $cliente)) {
                 throw new CompraException('Completa tus datos fiscales básicos y registra una dirección de envío en Mi perfil.');
             }
-            if ($solicita_factura) {
+            if ($direccion_factura !== null) {
                 $datos = $conexion->execute_query(
                     'SELECT RFC FROM clientes WHERE idCliente = ? LOCK IN SHARE MODE',
                     [$cliente]
@@ -120,8 +130,15 @@ function compra_registrar(mysqli $conexion, array $carrito, int $usuario, int $c
                 $rfc = mb_strtoupper(trim($datos['RFC'] ?? ''), 'UTF-8');
                 if (preg_match('/\A[A-ZÑ&]{3,4}([0-9]{2})([0-9]{2})([0-9]{2})[A-Z0-9]{3}\z/u', $rfc, $fecha) !== 1
                     || !checkdate((int) $fecha[2], (int) $fecha[3], 2000 + (int) $fecha[1])) {
-                    throw new CompraException('Registra un RFC válido en Mi perfil para solicitar factura.');
+                    throw new CompraException('Registra un RFC válido en Mi perfil para usar una dirección de facturación.');
                 }
+            }
+            $impuesto = $conexion->execute_query(
+                'SELECT Porcentaje FROM impuestos WHERE IdImpuesto = ? LOCK IN SHARE MODE',
+                [COMPRA_ID_IMPUESTO]
+            )->fetch_assoc();
+            if ($impuesto === null || (float) $impuesto['Porcentaje'] !== (float) COMPRA_IVA) {
+                throw new CompraException('El IVA del catálogo no coincide con el del pedido.');
             }
             $resumen = compra_resumen($conexion, $carrito, true);
             if (!hash_equals($resumen['huella'], $huella)) {
@@ -167,22 +184,13 @@ function compra_registrar(mysqli $conexion, array $carrito, int $usuario, int $c
                 );
             }
 
-            $factura = null;
-            if ($solicita_factura) {
-                $conexion->execute_query(
-                    'INSERT INTO facturas (IdPedido, idCliente, idImpuesto, Fecha_Facturacion, IdDireccion_Facturacion, SubTotal, IdEstatus, creado_por)
-                     VALUES (?, ?, 1, NOW(), ?, ?, 5, ?)',
-                    [$pedido, $cliente, $direccion_factura, $subtotal, $usuario]
-                );
-                $factura = (int) $conexion->insert_id;
-            }
+            $factura = compra_insertar_factura($conexion, $pedido, $cliente, $direccion_factura, $subtotal, $usuario);
             $conexion->execute_query(
                 'INSERT INTO guias_envio (IdPedido, idCliente, IdDirecciones_Envio, IdPaqueteria, Costo_Envio, IdEstatusEnvio, creado_por)
                  VALUES (?, ?, ?, ?, ?, 1, ?)',
                 [$pedido, $cliente, $direccion_envio, $paqueteria, compra_decimal($resumen['envio']), $usuario]
             );
             $guia = (int) $conexion->insert_id;
-            // Sin factura, IdFactura admite NULL y Comprobante conserva la referencia al pedido.
             $conexion->execute_query(
                 'INSERT INTO pagos_cliente (IdFactura, FechaPago, Monto_Pagado, Id_MetodoPago, Comprobante, creado_por)
                  VALUES (?, NOW(), ?, ?, ?, ?)',
